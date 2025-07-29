@@ -1,0 +1,46 @@
+### PROMPT A – honest, sales‑optimized copy
+
+Create `apps/api/src/ai/copy.service.ts`.
+
+Implement `CopyService.generateCopy(titleHint: string, imageUrl: string, condition: 'new'|'like‑new'|'good'|'fair'|'needs‑repair') → Promise<AutoCopy>`.
+
+Return type:
+interface AutoCopy {
+  titleOptions: string[];   // 3–4 choices
+  description: string;      // ≤400 chars
+}
+
+LLM prompt rules (GPT‑4 Vision if imageUrl present, otherwise GPT‑4 text):
+
+1. **Tone & Language**
+   • Simple, friendly English (no slang except common INR symbol).  
+   • Max 55 char titles; max 400 char description.  
+
+2. **Truthfulness & Compliance**
+   • *Never* claim the item is “brand new” if `condition` ≠ 'new'.  
+   • Mention any visible flaws (scratches, dents) the model can detect.  
+   • Do **not** guarantee authenticity unless brand marks are visible; instead use neutral phrases like “appears genuine”.  
+   • No medical / health claims, no fake scarcity (“only 1 left”), no superlatives that can’t be verified (“best in the world”).  
+   • Follow local marketplace policies—no hate, illegal items, or prohibited language.  
+
+3. **Structure**
+   • Title suggestions: include brand + key spec + condition (e.g., “Fender Strat HSS Guitar – Like New”).  
+   • Description template:  
+     - Sentence 1: What it is & current condition.  
+     - Sentence 2: Key features / accessories (max 2).  
+     - Sentence 3: Honest usage info (e.g., “Hardly played, studio kept”).  
+     - Bullet emojis (🎁) list freebies (bag, cable, etc.) if provided.  
+     - End with friendly CTA (“Message me if interested!”).  
+
+4. **Validation**
+   • Ensure at least 3 distinct `titleOptions`.  
+   • Reject outputs >400 chars or duplicated titles (throw error).  
+
+Implementation details:  
+- Use `@nestjs/axios` + `openai` SDK.  
+- Parse JSON with `zod`; throw `BadRequestException` if invalid.  
+- Include Jest unit test using a sample guitar image and `condition='like‑new'`.
+
+Reference repos:  
+• openai-node vision sample  
+• zod + NestJS integration example
