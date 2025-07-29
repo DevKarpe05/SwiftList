@@ -22,7 +22,7 @@ export default function ListingsDashboard() {
 
   const retryMutation = useMutation({
     mutationFn: async ({ listingId, platform }: { listingId: string; platform: string }) => {
-      const response = await apiRequest('POST', `/api/listings/${listingId}/retry`, { platform });
+      const response = await apiRequest('POST', `/api/listings/retry`, { listingId, platform });
       return response.json();
     },
     onSuccess: () => {

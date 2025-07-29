@@ -29,6 +29,14 @@ export interface IStorage {
   // Title suggestion operations
   createTitleSuggestions(suggestions: InsertTitleSuggestion[]): Promise<void>;
   
+  // Marketplace operations
+  updateListingStatus(
+    listingId: string, 
+    platform: 'olx' | 'quikr', 
+    status: 'pending' | 'posted' | 'failed',
+    url?: string
+  ): Promise<void>;
+
   // Stats operations
   getUserStats(userId: string): Promise<{
     totalListings: number;
@@ -133,6 +141,29 @@ export class DatabaseStorage implements IStorage {
     if (suggestions.length > 0) {
       await db.insert(titleSuggestions).values(suggestions);
     }
+  }
+
+  // Marketplace operations
+  async updateListingStatus(
+    listingId: string, 
+    platform: 'olx' | 'quikr', 
+    status: 'pending' | 'posted' | 'failed',
+    url?: string
+  ): Promise<void> {
+    const updates: any = {};
+    
+    if (platform === 'olx') {
+      updates.olxStatus = status;
+      if (url) updates.olxUrl = url;
+    } else if (platform === 'quikr') {
+      updates.quikrStatus = status;
+      if (url) updates.quikrUrl = url;
+    }
+    
+    await db
+      .update(listings)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(listings.id, listingId));
   }
 
   // Stats operations

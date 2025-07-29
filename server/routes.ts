@@ -9,6 +9,23 @@ import { setupAuth, isAuthenticated } from "./replitAuth";
 import { copyService } from "./services/openai";
 import { insertListingSchema } from "@shared/schema";
 import { z } from "zod";
+// Import queue functions (only when Redis is available)
+let queueMarketplacePost: any = null;
+let retryMarketplacePost: any = null;
+
+// Dynamically import queue functions
+async function initializeQueue() {
+  try {
+    const queueModule = await import("./queue");
+    queueMarketplacePost = queueModule.queueMarketplacePost;
+    retryMarketplacePost = queueModule.retryMarketplacePost;
+  } catch (error) {
+    console.warn("Queue system not available (Redis not configured):", error);
+  }
+}
+
+// Initialize queue on startup
+initializeQueue();
 
 // Configure multer for file uploads
 const uploadDir = path.join(process.cwd(), 'uploads');
@@ -111,25 +128,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await storage.createTitleSuggestions(suggestions);
       }
 
-      // Simulate marketplace posting
-      setTimeout(async () => {
+      // Queue real marketplace posting (if available)
+      if (queueMarketplacePost) {
         try {
-          // Mock successful posting to OLX
-          await storage.updateListing(listing.id, {
-            olxStatus: 'posted',
-            olxUrl: `https://olx.in/listing/${listing.id}`,
-          });
+          // Queue OLX posting job
+          await queueMarketplacePost(listing.id, 'olx', `${listing.id}-olx`);
           
-          // Mock posting to Quikr (sometimes fails for demo)
-          const quikrSuccess = Math.random() > 0.3;
-          await storage.updateListing(listing.id, {
-            quikrStatus: quikrSuccess ? 'posted' : 'failed',
-            quikrUrl: quikrSuccess ? `https://quikr.com/listing/${listing.id}` : undefined,
-          });
+          // Update status to pending
+          await storage.updateListingStatus(listing.id, 'olx', 'pending');
+          
+          console.log(`Queued marketplace posting for listing ${listing.id}`);
         } catch (error) {
-          console.error("Mock posting error:", error);
+          console.error("Failed to queue marketplace posting:", error);
+          // Fallback to simulated posting
+          await storage.updateListingStatus(listing.id, 'olx', 'failed');
         }
-      }, 2000);
+      } else {
+        // Simulate marketplace posting when queue is not available
+        console.log("Queue not available, simulating marketplace posting");
+        setTimeout(async () => {
+          try {
+            await storage.updateListingStatus(listing.id, 'olx', 'posted', `https://olx.in/mock/${listing.id}`);
+          } catch (error) {
+            console.error("Mock posting error:", error);
+          }
+        }, 2000);
+      }
 
       res.json(listing);
     } catch (error) {
@@ -213,6 +237,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Delete listing error:", error);
       res.status(500).json({ message: "Failed to delete listing" });
+    }
+  });
+
+  // Retry failed marketplace posting
+  app.post('/api/listings/retry', isAuthenticated, async (req: any, res) => {
+    try {
+      const { listingId, platform } = req.body;
+      
+      if (!listingId || !platform) {
+        return res.status(400).json({ message: "Missing listingId or platform" });
+      }
+      
+      // Verify user owns the listing
+      const userId = req.user.claims.sub;
+      const listing = await storage.getListing(listingId);
+      
+      if (!listing || listing.userId !== userId) {
+        return res.status(404).json({ message: "Listing not found" });
+      }
+      
+      // Queue retry job (if available)
+      if (queueMarketplacePost) {
+        const postId = `${listingId}-${platform}`;
+        await queueMarketplacePost(listingId, platform, postId);
+        await storage.updateListingStatus(listingId, platform, 'pending');
+      } else {
+        return res.status(503).json({ message: "Queue system not available" });
+      }
+      
+      res.json({ message: "Retry queued successfully" });
+    } catch (error) {
+      console.error("Retry posting error:", error);
+      res.status(500).json({ message: "Failed to retry posting" });
     }
   });
 
