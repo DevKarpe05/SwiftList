@@ -1,0 +1,214 @@
+🔧  FLIPBOT – OLX CROSS‑POSTING MASTER PROMPT
+============================================
+
+Context
+-------
+You’re upgrading FlipBot’s Turborepo (apps/web, apps/api, apps/worker) so that a listing
+created in the dashboard is AUTOMATICALLY posted on OLX India, fully headless.
+
+Assumptions already in repo:
+• BullMQ queue `crosspostQueue`
+• Listing & ListingPost tables in Prisma
+• Upload → AI copy flow working
+• Headless Playwright & Redis installed
+
+Task Overview
+-------------
+1. Create a clean, typed Playwright bot `runOlxBot`.
+2. Persist login cookies (storage/olx.json) & load them in the bot.
+3. Patch worker to pick the correct bot from a registry and retry (3× exponential).
+4. Update Prisma ListingPost with `url` + `status='success' | 'failed'`.
+5. Expose a simple retry endpoint & toast dashboard errors.
+6. Leave TODOs and stubs for future Quikr / FB bots.
+
+Generate the following files / code:
+
+────────────────────────────────────────────────────────────────────────
+#1  apps/worker/bots/bot.types.ts
+----------------------------------
+export interface PostingBot {
+  (args: {
+    listing: Listing & { imagePath: string };
+    postRecord: ListingPost;
+  }): Promise<{ success: boolean; url?: string; failureReason?: string }>;
+}
+
+────────────────────────────────────────────────────────────────────────
+#2  apps/worker/bots/olxBot.ts
+----------------------------------
+/**
+ * 🔧  TODO: Update CSS/XPath selectors below if OLX UI changes.
+ */
+import { chromium } from 'playwright';
+import prisma from '../../prisma';
+import { PostingBot } from './bot.types';
+
+export const runOlxBot: PostingBot = async ({ listing, postRecord }) => {
+  const browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext({
+    storageState: 'storage/olx.json',
+  });
+  const page = await context.newPage();
+  try {
+    await page.goto('https://www.olx.in/post-new-ad/', { timeout: 30000 });
+
+    await page.locator('input[placeholder="Ad title*"]').fill(listing.title);
+    await page
+      .locator('input[data-aut-id="itemPrice"]')
+      .fill(listing.priceSuggested.toString());
+    await page
+      .locator('textarea[placeholder="Describe what you are selling*"]')
+      .fill(listing.description);
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles(listing.imagePath);
+
+    await page.locator('button:has-text("Post now")').click();
+
+    await page.waitForURL('**/item/**', { timeout: 15000 });
+    const liveUrl = page.url();
+
+    await prisma.listingPost.update({
+      where: { id: postRecord.id },
+      data: { status: 'success', url: liveUrl },
+    });
+    return { success: true, url: liveUrl };
+  } catch (err: any) {
+    console.error('OLX bot error:', err.message);
+    await prisma.listingPost.update({
+      where: { id: postRecord.id },
+      data: { status: 'failed' },
+    });
+    return { success: false, failureReason: err.message };
+  } finally {
+    await browser.close();
+  }
+};
+
+────────────────────────────────────────────────────────────────────────
+#3  apps/worker/bots/index.ts
+----------------------------------
+import { runOlxBot } from './olxBot';
+import { PostingBot } from './bot.types';
+
+export const BotRegistry: Record<string, PostingBot> = {
+  OLX: runOlxBot,
+  // QUIKR: stub, FBMP: stub – add later
+};
+
+────────────────────────────────────────────────────────────────────────
+#4  apps/worker/index.ts  (modify existing)
+----------------------------------
+import { Worker } from 'bullmq';
+import { BotRegistry } from './bots';
+import prisma from '../prisma';
+import redis from './redis';
+
+const crosspostWorker = new Worker(
+  'crosspostQueue',
+  async job => {
+    const { listingId, platform, postId } = job.data;
+    const listing = await prisma.listing.findUnique({ where: { id: listingId } });
+    const postRecord = await prisma.listingPost.findUnique({ where: { id: postId } });
+
+    const bot = BotRegistry[platform];
+    if (!bot) throw new Error(`No bot implemented for ${platform}`);
+
+    const result = await bot({ listing, postRecord });
+    if (!result.success) throw new Error(result.failureReason ?? 'OLX post failed');
+  },
+  {
+    connection: redis,
+    attempts: 3,
+    backoff: { type: 'exponential', delay: 60000 }, // 1 min, 2 min, 4 min
+  }
+);
+
+export default crosspostWorker;
+
+────────────────────────────────────────────────────────────────────────
+#5  scripts/saveCookies.ts
+----------------------------------
+/**
+ * Helper to store login cookies. Usage:
+ *   pnpm save:olx   # logs in, then press Enter to write storage/olx.json
+ */
+import { chromium } from 'playwright';
+
+const url = process.argv[2];         // e.g. https://www.olx.in/
+const storageFile = process.argv[3]; // e.g. olx
+
+(async () => {
+  const context = await chromium.launchPersistentContext('tmp', { headless: false });
+  const page = await context.newPage();
+  await page.goto(url);
+  console.log('➡️  Log in manually, then hit Enter here'); // eslint-disable-line
+  process.stdin.once('data', async () => {
+    await context.storageState({ path: `storage/${storageFile}.json` });
+    await context.close();
+    process.exit(0);
+  });
+})();
+
+Add NPM scripts to root package.json:
+"save:olx": "ts-node scripts/saveCookies.ts https://www.olx.in/ olx",
+
+────────────────────────────────────────────────────────────────────────
+#6  apps/web/components/ListingRow.tsx (extend existing)
+----------------------------------
+if (post.status === 'failed') {
+  return (
+    <Button
+      variant="destructive"
+      onClick={() =>
+        fetch('/api/listings/requeue', {
+          method: 'POST',
+          body: JSON.stringify({ postId: post.id }),
+        }).then(() => toast('Retry queued!'))
+      }
+    >
+      Retry
+    </Button>
+  );
+}
+
+────────────────────────────────────────────────────────────────────────
+#7  apps/api/routes/requeue.ts  (new route)
+----------------------------------
+import queue from '../../../worker/queue';
+export default async function handler(req, res) {
+  const { postId } = JSON.parse(req.body);
+  const post = await prisma.listingPost.findUnique({ where: { id: postId } });
+  await queue.add('crosspostQueue', {
+    listingId: post.listingId,
+    platform: post.platform,
+    postId: post.id,
+  });
+  res.status(200).json({ ok: true });
+}
+
+────────────────────────────────────────────────────────────────────────
+#8  README snippet (append)
+----------------------------------
+### Posting to OLX
+1. `pnpm save:olx` – perform one‑time login, save cookies.
+2. Create a listing → FlipBot queues OLX job.
+3. Watch worker logs for "OLX bot posted at …".
+
+If status == failed, click **Retry** in dashboard to re‑queue.
+
+────────────────────────────────────────────────────────────────────────
+
+DO NOT create Quikr or FBMP bots yet – leave stubs.  
+After generation:  
+• Record real selectors with `npx playwright codegen` and replace the TODOs.  
+• Run `pnpm save:olx` to generate `storage/olx.json`.  
+• Start worker & queue, verify success.
+
+Return only the file list + next manual steps.
+After Ghostwriter generates
+Run pnpm save:olx, log in to OLX, press Enter → storage/olx.json created.
+Replace selector placeholders in olxBot.ts with the ones captured by Playwright Codegen.
+pnpm dev (web + api) and pnpm worker → create test listing → ensure ListingPost.url and status='success'.
+When OLX flow is solid, duplicate bot file & BotRegistry entry for Quikr, then FB Marketplace.
+You now have a clear path to full marketplace cross‑posting, starting with OLX.
