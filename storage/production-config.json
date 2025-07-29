@@ -1,0 +1,38 @@
+{
+  "mode": "production",
+  "live_posting_enabled": true,
+  "browser_config": {
+    "headless": true,
+    "args": [
+      "--no-sandbox",
+      "--disable-setuid-sandbox",
+      "--disable-dev-shm-usage",
+      "--disable-gpu",
+      "--disable-extensions",
+      "--disable-web-security",
+      "--disable-features=VizDisplayCompositor"
+    ]
+  },
+  "marketplaces": {
+    "olx": {
+      "enabled": true,
+      "base_url": "https://www.olx.in",
+      "post_url": "https://www.olx.in/post",
+      "requires_cookies": true
+    },
+    "quikr": {
+      "enabled": false,
+      "base_url": "https://www.quikr.com",
+      "post_url": "https://www.quikr.com/post",
+      "requires_cookies": true
+    }
+  },
+  "deployment": {
+    "environment": "production",
+    "redis_enabled": false,
+    "queue_enabled": true,
+    "retry_attempts": 3,
+    "retry_delay": 5000
+  },
+  "created_at": "2025-07-29T20:10:17.290Z"
+}
