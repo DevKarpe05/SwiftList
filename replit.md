@@ -1,0 +1,133 @@
+# FlipBot - AI-Powered Marketplace Listing Generator
+
+## Overview
+
+FlipBot is a full-stack web application that helps users create optimized marketplace listings by analyzing product images with AI. Users can upload photos of products, and the system generates compelling titles, descriptions, and pricing suggestions for platforms like OLX and Quikr. The application features a modern React frontend with a Node.js/Express backend, PostgreSQL database, and OpenAI integration for image analysis and copy generation.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React 18 with TypeScript
+- **Routing**: Wouter for client-side routing
+- **UI Components**: Radix UI primitives with shadcn/ui component library
+- **Styling**: Tailwind CSS with custom design tokens and CSS variables
+- **State Management**: TanStack Query (React Query) for server state management
+- **Build Tool**: Vite for development and production builds
+
+### Backend Architecture
+- **Runtime**: Node.js with Express.js framework
+- **Language**: TypeScript with ES modules
+- **Database ORM**: Drizzle ORM with PostgreSQL
+- **Authentication**: Replit OAuth integration with session-based auth
+- **File Handling**: Multer for image uploads with local storage
+- **AI Integration**: OpenAI GPT-4 Vision API for image analysis and copy generation
+
+### Database Design
+- **Primary Database**: PostgreSQL (configured for Neon serverless)
+- **ORM**: Drizzle with schema-first approach
+- **Key Tables**:
+  - `users`: User profiles and authentication data
+  - `listings`: Product listings with metadata
+  - `title_suggestions`: AI-generated title options
+  - `sessions`: Session storage for authentication
+
+## Key Components
+
+### Authentication System
+- **Provider**: Replit OAuth with OpenID Connect
+- **Session Management**: PostgreSQL-backed sessions with connect-pg-simple
+- **Security**: HTTP-only cookies, CSRF protection, secure session handling
+
+### AI-Powered Copy Generation
+- **Service**: `CopyService` class for OpenAI integration
+- **Model**: GPT-4 Vision for image analysis, GPT-4 for text-only prompts
+- **Output**: Structured JSON with title options, descriptions, pricing, and category suggestions
+- **Validation**: Zod schema validation for AI responses
+
+### Image Processing Pipeline
+- **Upload**: Multer middleware with file type and size validation
+- **Storage**: Local filesystem with structured directory organization
+- **Serving**: Express static middleware for uploaded images
+- **Constraints**: 10MB max file size, supports JPEG/PNG/WebP formats
+
+### Listing Management
+- **CRUD Operations**: Full listing lifecycle management
+- **Status Tracking**: Draft, active, pending, and archived states
+- **Analytics**: User statistics and listing performance metrics
+- **Retry Logic**: Failed posting retry mechanism for marketplace integrations
+
+## Data Flow
+
+### Image Upload and Analysis Flow
+1. User uploads product image through React dropzone component
+2. Multer processes and validates the file on the server
+3. File is stored locally with unique identifier
+4. OpenAI Vision API analyzes the image for product details
+5. AI generates multiple title options, description, and pricing
+6. Results are validated with Zod schemas and returned to client
+7. User can edit suggestions before creating the final listing
+
+### Authentication Flow
+1. User initiates login through Replit OAuth
+2. OpenID Connect handles authentication with Replit
+3. User profile is created/updated in PostgreSQL
+4. Session is established with secure cookies
+5. Frontend receives authenticated user data
+6. Protected routes enforce authentication requirements
+
+### Listing Creation Flow
+1. User selects preferred title from AI suggestions
+2. User can customize description, price, and other metadata
+3. Listing is saved to database with user association
+4. Title suggestions are stored separately for reference
+5. Listing appears in user dashboard with status tracking
+
+## External Dependencies
+
+### Core Dependencies
+- **@neondatabase/serverless**: PostgreSQL connection for serverless environments
+- **openai**: Official OpenAI SDK for GPT-4 Vision integration
+- **@tanstack/react-query**: Server state management and caching
+- **drizzle-orm**: Type-safe database operations
+- **express**: Web application framework
+- **passport**: Authentication middleware
+
+### UI and Styling
+- **@radix-ui/***: Accessible UI primitives (20+ components)
+- **tailwindcss**: Utility-first CSS framework
+- **class-variance-authority**: Utility for component variants
+- **lucide-react**: Icon library
+
+### Development Tools
+- **vite**: Build tool and dev server
+- **typescript**: Type safety and developer experience
+- **drizzle-kit**: Database migrations and schema management
+- **tsx**: TypeScript execution for Node.js
+
+## Deployment Strategy
+
+### Build Process
+- **Frontend**: Vite builds React app to `dist/public`
+- **Backend**: esbuild bundles server code to `dist/index.js`
+- **Assets**: Static files served from build output directory
+
+### Environment Configuration
+- **Database**: PostgreSQL connection via `DATABASE_URL`
+- **AI Service**: OpenAI API key configuration
+- **Sessions**: Secure session secret for authentication
+- **File Storage**: Local uploads directory with proper permissions
+
+### Development vs Production
+- **Development**: Vite dev server with HMR, direct TypeScript execution
+- **Production**: Bundled JavaScript execution with static asset serving
+- **Database**: Same PostgreSQL setup for both environments
+- **Authentication**: Replit OAuth works in both contexts
+
+### Monitoring and Logging
+- **Request Logging**: Custom Express middleware for API request tracking
+- **Error Handling**: Centralized error handling with proper HTTP status codes
+- **Performance**: Request duration tracking and JSON response logging

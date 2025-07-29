@@ -1,0 +1,276 @@
+import type { Express } from "express";
+import express from "express";
+import { createServer, type Server } from "http";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
+import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth";
+import { copyService } from "./services/openai";
+import { insertListingSchema } from "@shared/schema";
+import { z } from "zod";
+
+// Configure multer for file uploads
+const uploadDir = path.join(process.cwd(), 'uploads');
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir, { recursive: true });
+}
+
+const upload = multer({
+  dest: uploadDir,
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10MB
+  },
+  fileFilter: (req: any, file: any, cb: any) => {
+    const allowedTypes = /jpeg|jpg|png|webp/;
+    const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
+    const mimetype = allowedTypes.test(file.mimetype);
+    
+    if (mimetype && extname) {
+      return cb(null, true);
+    } else {
+      cb(new Error('Only image files are allowed'));
+    }
+  },
+});
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Auth middleware
+  await setupAuth(app);
+
+  // Serve uploaded files
+  app.use('/uploads', express.static(uploadDir));
+
+  // Auth routes
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // Image classification endpoint
+  app.post('/api/classify-image', isAuthenticated, upload.single('image'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No image file provided" });
+      }
+
+      const { titleHint = "", condition = "good" } = req.body;
+
+      // Generate file URL
+      const imageUrl = `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`;
+
+      // Get AI analysis
+      const analysis = await copyService.generateCopy(titleHint, imageUrl, condition);
+
+      res.json({
+        suggestions: analysis.titleOptions.map((title, index) => ({
+          title,
+          modelGuess: analysis.category,
+          confidence: Math.round(analysis.confidence * 100),
+        })),
+        description: analysis.description,
+        price: analysis.price,
+        category: analysis.category,
+        imageUrl,
+        confidence: analysis.confidence,
+      });
+    } catch (error) {
+      console.error("Classification error:", error);
+      res.status(500).json({ 
+        message: error instanceof Error ? error.message : "Failed to classify image" 
+      });
+    }
+  });
+
+  // Listings endpoints
+  app.post('/api/listings', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const listingData = insertListingSchema.parse({
+        ...req.body,
+        userId,
+      });
+
+      const listing = await storage.createListing(listingData);
+
+      // Create title suggestions if provided
+      if (req.body.titleSuggestions && Array.isArray(req.body.titleSuggestions)) {
+        const suggestions = req.body.titleSuggestions.map((suggestion: any, index: number) => ({
+          listingId: listing.id,
+          title: suggestion.title,
+          confidence: suggestion.confidence || 0,
+          isSelected: index === 0, // First one is selected by default
+        }));
+
+        await storage.createTitleSuggestions(suggestions);
+      }
+
+      // Simulate marketplace posting
+      setTimeout(async () => {
+        try {
+          // Mock successful posting to OLX
+          await storage.updateListing(listing.id, {
+            olxStatus: 'posted',
+            olxUrl: `https://olx.in/listing/${listing.id}`,
+          });
+          
+          // Mock posting to Quikr (sometimes fails for demo)
+          const quikrSuccess = Math.random() > 0.3;
+          await storage.updateListing(listing.id, {
+            quikrStatus: quikrSuccess ? 'posted' : 'failed',
+            quikrUrl: quikrSuccess ? `https://quikr.com/listing/${listing.id}` : undefined,
+          });
+        } catch (error) {
+          console.error("Mock posting error:", error);
+        }
+      }, 2000);
+
+      res.json(listing);
+    } catch (error) {
+      console.error("Create listing error:", error);
+      res.status(400).json({ 
+        message: error instanceof Error ? error.message : "Failed to create listing" 
+      });
+    }
+  });
+
+  app.get('/api/listings', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const listings = await storage.getListingsByUserId(userId);
+      res.json(listings);
+    } catch (error) {
+      console.error("Get listings error:", error);
+      res.status(500).json({ message: "Failed to fetch listings" });
+    }
+  });
+
+  app.get('/api/listings/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const listing = await storage.getListing(req.params.id);
+      if (!listing) {
+        return res.status(404).json({ message: "Listing not found" });
+      }
+      
+      // Check if user owns this listing
+      const userId = req.user.claims.sub;
+      if (listing.userId !== userId) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      res.json(listing);
+    } catch (error) {
+      console.error("Get listing error:", error);
+      res.status(500).json({ message: "Failed to fetch listing" });
+    }
+  });
+
+  app.patch('/api/listings/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const listing = await storage.getListing(req.params.id);
+      
+      if (!listing || listing.userId !== userId) {
+        return res.status(404).json({ message: "Listing not found" });
+      }
+
+      const updates = z.object({
+        title: z.string().optional(),
+        description: z.string().optional(),
+        price: z.string().optional(),
+        condition: z.string().optional(),
+        olxStatus: z.string().optional(),
+        quikrStatus: z.string().optional(),
+      }).parse(req.body);
+
+      const updatedListing = await storage.updateListing(req.params.id, updates);
+      res.json(updatedListing);
+    } catch (error) {
+      console.error("Update listing error:", error);
+      res.status(400).json({ 
+        message: error instanceof Error ? error.message : "Failed to update listing" 
+      });
+    }
+  });
+
+  app.delete('/api/listings/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const listing = await storage.getListing(req.params.id);
+      
+      if (!listing || listing.userId !== userId) {
+        return res.status(404).json({ message: "Listing not found" });
+      }
+
+      await storage.deleteListing(req.params.id);
+      res.json({ message: "Listing deleted successfully" });
+    } catch (error) {
+      console.error("Delete listing error:", error);
+      res.status(500).json({ message: "Failed to delete listing" });
+    }
+  });
+
+  // Stats endpoint
+  app.get('/api/stats', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const stats = await storage.getUserStats(userId);
+      res.json(stats);
+    } catch (error) {
+      console.error("Get stats error:", error);
+      res.status(500).json({ message: "Failed to fetch stats" });
+    }
+  });
+
+  // Retry failed posting endpoint
+  app.post('/api/listings/:id/retry', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const listing = await storage.getListing(req.params.id);
+      
+      if (!listing || listing.userId !== userId) {
+        return res.status(404).json({ message: "Listing not found" });
+      }
+
+      const { platform } = req.body;
+      
+      if (platform === 'olx') {
+        await storage.updateListing(req.params.id, { olxStatus: 'pending' });
+        
+        // Simulate retry
+        setTimeout(async () => {
+          const success = Math.random() > 0.2; // 80% success rate
+          await storage.updateListing(req.params.id, {
+            olxStatus: success ? 'posted' : 'failed',
+            olxUrl: success ? `https://olx.in/listing/${req.params.id}` : undefined,
+          });
+        }, 3000);
+      } else if (platform === 'quikr') {
+        await storage.updateListing(req.params.id, { quikrStatus: 'pending' });
+        
+        // Simulate retry
+        setTimeout(async () => {
+          const success = Math.random() > 0.2; // 80% success rate
+          await storage.updateListing(req.params.id, {
+            quikrStatus: success ? 'posted' : 'failed',
+            quikrUrl: success ? `https://quikr.com/listing/${req.params.id}` : undefined,
+          });
+        }, 3000);
+      }
+
+      res.json({ message: "Retry initiated" });
+    } catch (error) {
+      console.error("Retry error:", error);
+      res.status(500).json({ message: "Failed to retry posting" });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}

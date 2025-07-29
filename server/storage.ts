@@ -1,0 +1,170 @@
+import {
+  users,
+  listings,
+  titleSuggestions,
+  type User,
+  type UpsertUser,
+  type Listing,
+  type InsertListing,
+  type ListingWithSuggestions,
+  type InsertTitleSuggestion,
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, desc } from "drizzle-orm";
+
+// Interface for storage operations
+export interface IStorage {
+  // User operations
+  // (IMPORTANT) these user operations are mandatory for Replit Auth.
+  getUser(id: string): Promise<User | undefined>;
+  upsertUser(user: UpsertUser): Promise<User>;
+  
+  // Listing operations
+  createListing(listing: InsertListing): Promise<Listing>;
+  getListingsByUserId(userId: string): Promise<ListingWithSuggestions[]>;
+  getListing(id: string): Promise<ListingWithSuggestions | undefined>;
+  updateListing(id: string, updates: Partial<InsertListing>): Promise<Listing>;
+  deleteListing(id: string): Promise<void>;
+  
+  // Title suggestion operations
+  createTitleSuggestions(suggestions: InsertTitleSuggestion[]): Promise<void>;
+  
+  // Stats operations
+  getUserStats(userId: string): Promise<{
+    totalListings: number;
+    activeListings: number;
+    pendingListings: number;
+    totalValue: number;
+  }>;
+}
+
+export class DatabaseStorage implements IStorage {
+  // User operations
+  // (IMPORTANT) these user operations are mandatory for Replit Auth.
+
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
+  }
+
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(userData)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          ...userData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return user;
+  }
+
+  // Listing operations
+  async createListing(listing: InsertListing): Promise<Listing> {
+    const [newListing] = await db
+      .insert(listings)
+      .values(listing)
+      .returning();
+    return newListing;
+  }
+
+  async getListingsByUserId(userId: string): Promise<ListingWithSuggestions[]> {
+    const userListings = await db
+      .select()
+      .from(listings)
+      .where(eq(listings.userId, userId))
+      .orderBy(desc(listings.createdAt));
+
+    const listingsWithSuggestions: ListingWithSuggestions[] = [];
+    
+    for (const listing of userListings) {
+      const suggestions = await db
+        .select()
+        .from(titleSuggestions)
+        .where(eq(titleSuggestions.listingId, listing.id));
+      
+      listingsWithSuggestions.push({
+        ...listing,
+        titleSuggestions: suggestions,
+      });
+    }
+    
+    return listingsWithSuggestions;
+  }
+
+  async getListing(id: string): Promise<ListingWithSuggestions | undefined> {
+    const [listing] = await db
+      .select()
+      .from(listings)
+      .where(eq(listings.id, id));
+    
+    if (!listing) return undefined;
+    
+    const suggestions = await db
+      .select()
+      .from(titleSuggestions)
+      .where(eq(titleSuggestions.listingId, listing.id));
+    
+    return {
+      ...listing,
+      titleSuggestions: suggestions,
+    };
+  }
+
+  async updateListing(id: string, updates: Partial<InsertListing>): Promise<Listing> {
+    const [updatedListing] = await db
+      .update(listings)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(listings.id, id))
+      .returning();
+    return updatedListing;
+  }
+
+  async deleteListing(id: string): Promise<void> {
+    await db.delete(titleSuggestions).where(eq(titleSuggestions.listingId, id));
+    await db.delete(listings).where(eq(listings.id, id));
+  }
+
+  // Title suggestion operations
+  async createTitleSuggestions(suggestions: InsertTitleSuggestion[]): Promise<void> {
+    if (suggestions.length > 0) {
+      await db.insert(titleSuggestions).values(suggestions);
+    }
+  }
+
+  // Stats operations
+  async getUserStats(userId: string): Promise<{
+    totalListings: number;
+    activeListings: number;
+    pendingListings: number;
+    totalValue: number;
+  }> {
+    const userListings = await db
+      .select()
+      .from(listings)
+      .where(eq(listings.userId, userId));
+
+    const totalListings = userListings.length;
+    const activeListings = userListings.filter(
+      l => l.olxStatus === 'posted' || l.quikrStatus === 'posted'
+    ).length;
+    const pendingListings = userListings.filter(
+      l => l.olxStatus === 'pending' || l.quikrStatus === 'pending'
+    ).length;
+    const totalValue = userListings.reduce(
+      (sum, l) => sum + parseFloat(l.price), 0
+    );
+
+    return {
+      totalListings,
+      activeListings,
+      pendingListings,
+      totalValue,
+    };
+  }
+}
+
+export const storage = new DatabaseStorage();
