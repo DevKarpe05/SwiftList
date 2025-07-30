@@ -35,16 +35,21 @@ interface CategoryAttributes {
 }
 
 interface SmartPricingResult {
-  finalPrice: number;
-  priceRange: { min: number; max: number };
-  confidence: number;
-  missingCriticalAttributes: string[];
+  // New pricing structure
+  medianPrice?: number;
+  quickPrice?: number;
+  maxPrice?: number;
+  confidence: 'green' | 'amber' | 'red' | number;
   appliedFactors: Array<{
     factor: string;
     impact: number;
     description: string;
   }>;
-  needsUserInput: boolean;
+  // Backward compatibility
+  finalPrice?: number;
+  priceRange?: { min: number; max: number };
+  missingCriticalAttributes?: string[];
+  needsUserInput?: boolean;
 }
 
 interface SmartPricingFormProps {
@@ -83,9 +88,12 @@ export default function SmartPricingForm({
     },
     onSuccess: (result: SmartPricingResult) => {
       setPricingResult(result);
-      onPriceUpdate(result.finalPrice, result.confidence);
+      // Use medianPrice from the new pricing structure
+      const priceToUse = result.medianPrice || result.finalPrice || 0;
+      const confidenceToUse = typeof result.confidence === 'string' ? 0.8 : result.confidence;
+      onPriceUpdate(priceToUse, confidenceToUse);
       
-      if (result.needsUserInput && result.missingCriticalAttributes.length > 0) {
+      if (result.needsUserInput && result.missingCriticalAttributes && result.missingCriticalAttributes.length > 0) {
         toast({
           title: "More info needed for accurate pricing",
           description: `Please provide: ${result.missingCriticalAttributes.join(', ')}`,
@@ -94,7 +102,7 @@ export default function SmartPricingForm({
       } else {
         toast({
           title: "Smart pricing calculated!",
-          description: `Adjusted price: ₹${result.finalPrice.toLocaleString()}`,
+          description: `Adjusted price: ₹${(result.medianPrice || result.finalPrice || 0).toLocaleString()}`,
         });
       }
     },
@@ -289,26 +297,41 @@ export default function SmartPricingForm({
             <div className="flex items-center justify-between mb-3">
               <h3 className="font-medium text-slate-900">Smart Pricing Result</h3>
               <Badge 
-                variant={pricingResult.confidence >= 0.8 ? "default" : "secondary"}
+                variant={
+                  pricingResult.confidence === 'green' || 
+                  (typeof pricingResult.confidence === 'number' && pricingResult.confidence >= 0.8) 
+                    ? "default" : "secondary"
+                }
                 className="flex items-center space-x-1"
               >
-                {pricingResult.confidence >= 0.8 ? (
+                {(pricingResult.confidence === 'green' || 
+                  (typeof pricingResult.confidence === 'number' && pricingResult.confidence >= 0.8)) ? (
                   <CheckCircle className="w-3 h-3" />
                 ) : (
                   <AlertCircle className="w-3 h-3" />
                 )}
-                <span>{Math.round(pricingResult.confidence * 100)}% confidence</span>
+                <span>
+                  {typeof pricingResult.confidence === 'string' 
+                    ? pricingResult.confidence.toUpperCase()
+                    : `${Math.round(pricingResult.confidence * 100)}%`} confidence
+                </span>
               </Badge>
             </div>
 
             <div className="bg-slate-50 rounded-lg p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-lg font-semibold text-slate-900">
-                  ₹{pricingResult.finalPrice.toLocaleString()}
+                  ₹{(pricingResult.medianPrice || pricingResult.finalPrice || 0).toLocaleString()}
                 </span>
-                <span className="text-sm text-slate-600">
-                  Range: ₹{pricingResult.priceRange.min.toLocaleString()} - ₹{pricingResult.priceRange.max.toLocaleString()}
-                </span>
+                {pricingResult.quickPrice && pricingResult.maxPrice ? (
+                  <span className="text-sm text-slate-600">
+                    Range: ₹{pricingResult.quickPrice.toLocaleString()} - ₹{pricingResult.maxPrice.toLocaleString()}
+                  </span>
+                ) : pricingResult.priceRange ? (
+                  <span className="text-sm text-slate-600">
+                    Range: ₹{pricingResult.priceRange.min.toLocaleString()} - ₹{pricingResult.priceRange.max.toLocaleString()}
+                  </span>
+                ) : null}
               </div>
 
               {pricingResult.appliedFactors.length > 0 && (

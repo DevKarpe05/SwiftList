@@ -379,7 +379,11 @@ export default function ImageAutoListing() {
                 condition="good"
                 aiConfidence={classificationResult.confidence * 100}
                 onPriceUpdate={(newPrice, confidence) => {
-                  setPrice(newPrice.toString());
+                  if (newPrice !== undefined && newPrice !== null) {
+                    setPrice(newPrice.toString());
+                  } else {
+                    console.warn('Received undefined price from SmartPricingForm');
+                  }
                 }}
                 className="mt-4"
               />

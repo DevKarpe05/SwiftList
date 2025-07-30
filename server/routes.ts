@@ -120,9 +120,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const pricingService = new StablePricingService();
       const result = pricingService.calculatePrice(pricingInput);
       
-      // Add missing fields for compatibility
+      // Add missing fields for compatibility and ensure price exists
       const response = {
         ...result,
+        suggestedPrice: result.medianPrice, // Backward compatibility
+        finalPrice: result.medianPrice,     // Backward compatibility
         missingCriticalAttributes: [],
         needsUserInput: false,
       };
