@@ -102,8 +102,8 @@ export default function SmartPricingForm({
   // Only recalculate pricing when user provides meaningful additional information
   useEffect(() => {
     // Don't auto-trigger pricing - only when user actually adds brand/model/extra info
-    const hasUserInput = (userAttributes.brand && userAttributes.brand.length > 2) || 
-                         (userAttributes.model && userAttributes.model.length > 2) || 
+    const hasUserInput = (userAttributes.brand && String(userAttributes.brand).length > 2) || 
+                         (userAttributes.model && String(userAttributes.model).length > 2) || 
                          (extraInfo && extraInfo.length > 10);
     
     if (category && basePrice > 0 && hasUserInput) {
@@ -194,18 +194,80 @@ export default function SmartPricingForm({
               </Badge>
             </div>
             
-            <div className="space-y-2">
-              <div className="flex justify-between items-center">
-                <span className="text-sm text-slate-600">Quick Sale:</span>
-                <span className="font-semibold">₹{pricingResult.quickPrice?.toLocaleString()}</span>
+            <div className="space-y-3">
+              {/* Quick Sale Option */}
+              <div className="flex items-center justify-between p-3 border rounded-lg hover:bg-slate-50 transition-colors">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-sm font-medium text-slate-900">Quick Sale</span>
+                    <span className="font-bold text-green-600">₹{pricingResult.quickPrice?.toLocaleString()}</span>
+                  </div>
+                  <p className="text-xs text-slate-500">Sells fast (1-3 days) - aggressive pricing</p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    onPriceUpdate(pricingResult.quickPrice || 0, pricingResult.confidenceScore || 0.7);
+                    toast({
+                      title: "Quick Sale pricing selected!",
+                      description: `Price updated to ₹${pricingResult.quickPrice?.toLocaleString()} for fast sale`,
+                    });
+                  }}
+                  className="ml-3 text-xs"
+                >
+                  Use This
+                </Button>
               </div>
-              <div className="flex justify-between items-center bg-purple-50 px-2 py-1 rounded">
-                <span className="text-sm font-medium text-purple-700">Recommended:</span>
-                <span className="font-bold text-purple-900">₹{pricingResult.medianPrice?.toLocaleString()}</span>
+
+              {/* Balanced Option - Recommended */}
+              <div className="flex items-center justify-between p-3 border-2 border-purple-200 bg-purple-50 rounded-lg hover:bg-purple-100 transition-colors">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-sm font-medium text-purple-700">Balanced</span>
+                    <Badge variant="secondary" className="text-xs px-2 py-0">Recommended</Badge>
+                    <span className="font-bold text-purple-900">₹{pricingResult.medianPrice?.toLocaleString()}</span>
+                  </div>
+                  <p className="text-xs text-purple-600">Fair market value (~7 days) - balanced approach</p>
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    onPriceUpdate(pricingResult.medianPrice || 0, pricingResult.confidenceScore || 0.7);
+                    toast({
+                      title: "Balanced pricing selected!",
+                      description: `Price updated to ₹${pricingResult.medianPrice?.toLocaleString()} for balanced approach`,
+                    });
+                  }}
+                  className="ml-3 text-xs flipbot-gradient"
+                >
+                  Use This
+                </Button>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-sm text-slate-600">Max Cash:</span>
-                <span className="font-semibold">₹{pricingResult.maxPrice?.toLocaleString()}</span>
+
+              {/* Max Cash Option */}
+              <div className="flex items-center justify-between p-3 border rounded-lg hover:bg-slate-50 transition-colors">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-sm font-medium text-slate-900">Max Cash</span>
+                    <span className="font-bold text-orange-600">₹{pricingResult.maxPrice?.toLocaleString()}</span>
+                  </div>
+                  <p className="text-xs text-slate-500">Optimistic but possible (2-3 weeks) - patient seller</p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    onPriceUpdate(pricingResult.maxPrice || 0, pricingResult.confidenceScore || 0.7);
+                    toast({
+                      title: "Max Cash pricing selected!",
+                      description: `Price updated to ₹${pricingResult.maxPrice?.toLocaleString()} for patient selling approach`,
+                    });
+                  }}
+                  className="ml-3 text-xs"
+                >
+                  Use This
+                </Button>
               </div>
             </div>
             
