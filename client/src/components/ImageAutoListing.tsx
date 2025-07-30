@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { apiRequest } from "@/lib/queryClient";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { CloudUpload, Sparkles, Save, Rocket, Loader2 } from "lucide-react";
+import SmartPricingForm from "./SmartPricingForm";
 
 interface TitleSuggestion {
   title: string;
@@ -370,6 +371,18 @@ export default function ImageAutoListing() {
                   </div>
                 )}
               </div>
+
+              {/* Smart Pricing Form */}
+              <SmartPricingForm
+                category={classificationResult.category}
+                basePrice={parseFloat(price) || 0}
+                condition="good"
+                aiConfidence={classificationResult.confidence * 100}
+                onPriceUpdate={(newPrice, confidence) => {
+                  setPrice(newPrice.toString());
+                }}
+                className="mt-4"
+              />
 
               {/* Action Buttons */}
               <div className="flex space-x-3">

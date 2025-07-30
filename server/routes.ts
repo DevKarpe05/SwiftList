@@ -105,6 +105,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Smart pricing endpoint
+  app.post('/api/smart-pricing', isAuthenticated, async (req: any, res) => {
+    try {
+      const { smartPricingService } = await import('./services/smartPricing');
+      
+      const pricingInput = {
+        category: req.body.category || '',
+        basePrice: parseFloat(req.body.basePrice) || 0,
+        condition: req.body.condition || 'good',
+        aiConfidence: parseFloat(req.body.aiConfidence) || 0,
+        userAttributes: req.body.userAttributes || {},
+        extraInfo: req.body.extraInfo || '',
+      };
+
+      const result = smartPricingService.calculatePrice(pricingInput);
+      
+      res.json(result);
+    } catch (error) {
+      console.error("Smart pricing error:", error);
+      res.status(500).json({ 
+        message: error instanceof Error ? error.message : "Failed to calculate smart pricing" 
+      });
+    }
+  });
+
+  // Get category attributes endpoint
+  app.get('/api/category-attributes/:category', isAuthenticated, async (req: any, res) => {
+    try {
+      const { getCategoryConfig } = await import('../shared/pricing-attributes');
+      const categoryConfig = getCategoryConfig(req.params.category);
+      
+      if (!categoryConfig) {
+        return res.json({ 
+          hasAttributes: false,
+          attributes: [],
+          message: 'No specific attributes required for this category'
+        });
+      }
+
+      res.json({
+        hasAttributes: true,
+        categoryName: categoryConfig.name,
+        attributes: categoryConfig.attributes,
+        confidenceThreshold: categoryConfig.confidenceThreshold,
+      });
+    } catch (error) {
+      console.error("Category attributes error:", error);
+      res.status(500).json({ 
+        message: error instanceof Error ? error.message : "Failed to get category attributes" 
+      });
+    }
+  });
+
   // Listings endpoints
   app.post('/api/listings', isAuthenticated, async (req: any, res) => {
     try {

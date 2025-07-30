@@ -1,0 +1,37 @@
+For products like cars, bikes, laptops, phones, luxury sneakers, value swings on attributes that an image or GPT‑Vision may guess but can’t guarantee:
+
+Category	Critical hidden attributes
+Cars	Year, mileage, variant/trim, fuel type, accident history
+Smartphones	Storage size, RAM, warranty left, original invoice
+Laptops	CPU model, RAM, SSD size, purchase year
+If FlipBot prices wrong, sellers lose trust and buyers churn.
+So the right solution is a hybrid flow: AI guesses + dynamic user prompts.
+
+🚦 Recommended workflow (adaptive “Smart‑Ask”)
+
+Image & title upload → AI guess
+GPT‑4 Vision detects category + probable model (e.g., “2017 Honda City”).
+Confidence scores per attribute.
+Dynamic attribute checklist
+If confidence < 80 % on any price‑critical attribute, FlipBot auto‑generates a Smart‑Ask card:
+“We couldn’t confirm mileage and manufacture year. Please choose / enter:”
+Mileage: ☐ <20 k ☐ 20‑50 k ☐ 50‑80 k ☐ 80 k+
+Year: dropdown 2010‑2024 (prefill AI guess)
+Variant: dropdown fetched from OEM API / OLX categories
+“Extra info” free‑text box (always visible)
+Placeholder: “Add any key details: service record, warranty, defects…”
+Auto‑scores text with GPT (e.g., “Scratch on left door” → condition factor –5 %).
+Optional doc/photo uploads
+RC book / odometer photo for cars
+Invoice PDF for electronics
+Vision OCR extracts mileage, date, storage size.
+Pricing engine runs only after attributes locked
+If user skips mandatory fields, FlipBot shows estimated price range with low‑confidence badge and CTA: “Add mileage to get a sharper price”.
+🔧 How to implement quickly
+Piece	Implementation approach
+Attribute schema per category	JSON config: cars.json, laptops.json listing required & optional attrs + how they affect price.
+Dynamic form in Next.js	React Hook Form + Zod → renders fields based on missingAttributes[].
+AI confidence gate	If Vision guess `(confidence < 0.8
+OCR helpers	Tesseract.js or GPT‑Vision on RC/odometer photo to pull digits.
+Pricing model	baseMedian * conditionFactor * mileageFactor * yearDepreciation. Values come from scraped OLX/Cars24 data tables.
+User education	Inline tooltip: “Higher accuracy fields → better price & faster sale”.
