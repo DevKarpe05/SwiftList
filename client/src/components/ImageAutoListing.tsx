@@ -57,16 +57,14 @@ export default function ImageAutoListing() {
       setSelectedTitle('suggestion1');
       setDescription(data.description);
       
-      // Use a reasonable default price if AI price is too low
+      // Use AI price directly - the improved prompt should give realistic prices
       const aiPrice = parseFloat(data.price) || 0;
-      const reasonablePrice = aiPrice < 1000 ? 15000 : aiPrice; // Default to ₹15,000 if AI price is unreasonably low
-      
-      console.log('💰 Setting price - AI suggested:', aiPrice, 'Using:', reasonablePrice);
-      setPrice(reasonablePrice.toString());
+      console.log('💰 AI suggested price:', aiPrice);
+      setPrice(aiPrice.toString());
       
       toast({
         title: "Image analyzed successfully!",
-        description: "AI has generated title suggestions and pricing.",
+        description: `AI detected ${data.category} - ₹${aiPrice.toLocaleString()} suggested`,
       });
     },
     onError: (error) => {

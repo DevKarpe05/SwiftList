@@ -24,32 +24,49 @@ export class CopyService {
   ): Promise<AutoCopy> {
     try {
       const prompt = `
-Analyze this product image and generate marketplace listing content following these rules:
+You are an expert Indian marketplace analyst. Analyze this product image and generate accurate listing content.
 
-TONE & LANGUAGE:
-- Use simple, friendly English (Hindi terms like ₹ are okay)
-- Max 55 characters per title; max 400 characters for description
+CRITICAL: SMART PRICING ANALYSIS
+1. IDENTIFY EXACT PRODUCT:
+   - Brand (Apple, Samsung, Yamaha, Royal Enfield, etc.)
+   - Model/variant (iPhone 13, Galaxy S23, FG800, Classic 350, etc.)
+   - Key specifications (storage, RAM, engine size, year, etc.)
+   - Age indicators (design, wear patterns, technology generation)
 
-TRUTHFULNESS & COMPLIANCE:
-- Never claim "brand new" if condition is not 'new'
-- Mention visible flaws (scratches, dents) if detected
-- Use "appears genuine" instead of guaranteeing authenticity unless brand marks are clear
-- No medical claims, fake scarcity, or unverifiable superlatives
-- Follow marketplace policies
+2. ESTIMATE REALISTIC PRICE:
+   - Research current Indian market values for this EXACT model
+   - Consider condition, age, and depreciation
+   - Factor in brand premium (Apple/iPhone: 30-50k+, Samsung flagship: 20-40k, Yamaha guitars: 15-30k)
+   - Use these reference ranges:
+     * Smartphones: ₹8,000-80,000 (based on model/specs)
+     * Guitars: ₹12,000-50,000 (acoustic), ₹20,000-1,00,000 (electric)
+     * Laptops: ₹25,000-1,50,000 (based on processor/brand)
+     * Cars: ₹2,00,000-15,00,000 (based on model/year)
+     * Bikes: ₹50,000-3,00,000 (based on engine/brand)
 
-STRUCTURE:
-- Generate 3-4 title options including brand + key spec + condition
-- Description format:
-  1. What it is & current condition
-  2. Key features/accessories (max 2)
-  3. Honest usage info
-  4. End with friendly CTA
+3. CONDITION ADJUSTMENT:
+   - New: 90-95% of retail
+   - Like-new: 80-85% of retail  
+   - Good: 65-75% of retail
+   - Fair: 45-60% of retail
+   - Needs-repair: 30-40% of retail
 
-OUTPUT FORMAT:
-Return JSON with: titleOptions (array of 3-4 strings), description (string ≤400 chars), price (number in INR), category (string), confidence (0-1 float)
+LISTING REQUIREMENTS:
+- Titles: Brand + model + key spec + condition (max 55 chars)
+- Description: Product details, condition, features, usage (max 400 chars)
+- Price: Realistic market value in INR (integer, no decimals)
+- Category: electronics, music, automotive, etc.
+- Confidence: How certain you are about product identification (0-1)
+
+EXAMPLES:
+- Guitar image → "Yamaha FG800 Acoustic Guitar Good Condition" → ₹18,000-22,000
+- iPhone image → "iPhone 13 128GB Blue Excellent Condition" → ₹45,000-52,000
+- Laptop image → "HP Pavilion i5 8GB RAM 512GB SSD Good" → ₹35,000-42,000
 
 Current condition: ${condition}
 ${titleHint ? `Title hint: ${titleHint}` : ''}
+
+Return JSON: {titleOptions: string[], description: string, price: number, category: string, confidence: number}
 `;
 
       const response = await openai.chat.completions.create({
