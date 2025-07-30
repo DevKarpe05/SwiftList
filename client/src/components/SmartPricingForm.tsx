@@ -151,6 +151,15 @@ export default function SmartPricingForm({
   // Calculate pricing when inputs change
   useEffect(() => {
     if (category && basePrice > 0) {
+      console.log('🔍 SmartPricingForm: Triggering pricing calculation with:', {
+        category,
+        basePrice,
+        condition,
+        aiConfidence: aiConfidence / 100,
+        userAttributes,
+        extraInfo,
+      });
+      
       const pricingData = {
         category,
         basePrice,

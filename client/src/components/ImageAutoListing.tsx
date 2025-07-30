@@ -52,10 +52,18 @@ export default function ImageAutoListing() {
       return response.json();
     },
     onSuccess: (data: ClassificationResult) => {
+      console.log('🎯 Classification result:', data);
       setClassificationResult(data);
       setSelectedTitle('suggestion1');
       setDescription(data.description);
-      setPrice(data.price.toString());
+      
+      // Use a reasonable default price if AI price is too low
+      const aiPrice = parseFloat(data.price) || 0;
+      const reasonablePrice = aiPrice < 1000 ? 15000 : aiPrice; // Default to ₹15,000 if AI price is unreasonably low
+      
+      console.log('💰 Setting price - AI suggested:', aiPrice, 'Using:', reasonablePrice);
+      setPrice(reasonablePrice.toString());
+      
       toast({
         title: "Image analyzed successfully!",
         description: "AI has generated title suggestions and pricing.",
@@ -379,10 +387,11 @@ export default function ImageAutoListing() {
                 condition="good"
                 aiConfidence={classificationResult.confidence * 100}
                 onPriceUpdate={(newPrice, confidence) => {
-                  if (newPrice !== undefined && newPrice !== null) {
+                  if (newPrice !== undefined && newPrice !== null && newPrice > 0) {
+                    console.log('💰 Price updated from SmartPricing:', newPrice);
                     setPrice(newPrice.toString());
                   } else {
-                    console.warn('Received undefined price from SmartPricingForm');
+                    console.warn('Received invalid price from SmartPricingForm:', newPrice);
                   }
                 }}
                 className="mt-4"

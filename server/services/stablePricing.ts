@@ -179,6 +179,9 @@ export class HybridPricingService {
     if (lowerQuery.includes('car') || lowerQuery.includes('vehicle')) return 350000;
     if (lowerQuery.includes('bike') || lowerQuery.includes('motorcycle')) return 80000;
     if (lowerQuery.includes('smartphone') || lowerQuery.includes('phone')) return 20000;
+    if (lowerQuery.includes('guitar') || lowerQuery.includes('music')) return 25000;
+    if (lowerQuery.includes('piano') || lowerQuery.includes('keyboard')) return 30000;
+    if (lowerQuery.includes('violin') || lowerQuery.includes('tabla')) return 15000;
     
     return 15000; // Default fallback
   }
