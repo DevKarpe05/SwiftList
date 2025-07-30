@@ -19,8 +19,9 @@ const aiAnalysisSchema = z.object({
 export class CopyService {
   async generateCopy(
     titleHint: string,
-    imageUrl: string,
-    condition: 'new' | 'like-new' | 'good' | 'fair' | 'needs-repair'
+    primaryImageUrl: string,
+    condition: 'new' | 'like-new' | 'good' | 'fair' | 'needs-repair',
+    additionalImageUrls: string[] = []
   ): Promise<AutoCopy> {
     try {
       const prompt = `You are FlipBot, a resale listing assistant for the Indian market.  
@@ -80,7 +81,12 @@ EXAMPLES:
 - Yamaha Guitar → ["Yamaha FG800 Good Condition", "Yamaha FG800 Acoustic Guitar", "Guitar Yamaha Good Condition", "Acoustic Guitar Yamaha FG800"], ₹18,000-22,000
 - iPhone → ["iPhone 13 128GB Excellent", "iPhone 13 Blue 128GB", "Smartphone iPhone 13", "Apple iPhone 13 Premium"], ₹45,000-52,000
 
-Analyze the image and provide realistic pricing for the Indian resale market.`;
+${additionalImageUrls.length > 0 ? 
+  `ADDITIONAL IMAGES: You have ${additionalImageUrls.length} additional images showing different angles/details of the same product. Use these for more accurate identification and condition assessment.` : 
+  ''
+}
+
+Analyze the image${additionalImageUrls.length > 0 ? 's' : ''} and provide realistic pricing for the Indian resale market.`;
 
       const response = await openai.chat.completions.create({
         model: "gpt-4o",
@@ -99,9 +105,16 @@ Analyze the image and provide realistic pricing for the Indian resale market.`;
               {
                 type: "image_url",
                 image_url: {
-                  url: imageUrl,
+                  url: primaryImageUrl,
                 },
               },
+              // Add additional images if provided
+              ...additionalImageUrls.map(url => ({
+                type: "image_url" as const,
+                image_url: {
+                  url: url,
+                },
+              })),
             ],
           },
         ],

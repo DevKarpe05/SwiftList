@@ -44,6 +44,7 @@ export const listings = pgTable("listings", {
   description: text("description").notNull(),
   price: decimal("price", { precision: 10, scale: 2 }).notNull(),
   imageUrl: varchar("image_url").notNull(),
+  additionalImages: text("additional_images").array().$default(() => []),
   category: varchar("category"),
   condition: varchar("condition", { length: 50 }),
   isVerified: boolean("is_verified").default(false),

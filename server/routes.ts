@@ -70,20 +70,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Image classification endpoint
-  app.post('/api/classify-image', isAuthenticated, upload.single('image'), async (req: any, res) => {
+  // Image classification endpoint - supports multiple images
+  app.post('/api/classify-image', isAuthenticated, upload.fields([
+    { name: 'image', maxCount: 1 },
+    { name: 'additionalImage0', maxCount: 1 },
+    { name: 'additionalImage1', maxCount: 1 },
+    { name: 'additionalImage2', maxCount: 1 },
+    { name: 'additionalImage3', maxCount: 1 }
+  ]), async (req: any, res) => {
     try {
-      if (!req.file) {
+      const files = req.files as { [fieldname: string]: Express.Multer.File[] };
+      
+      if (!files || !files.image || files.image.length === 0) {
         return res.status(400).json({ message: "No image file provided" });
       }
 
       const { titleHint = "", condition = "good" } = req.body;
 
-      // Generate file URL
-      const imageUrl = `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`;
+      // Collect all uploaded files
+      const allFiles: Express.Multer.File[] = [];
+      if (files.image) allFiles.push(...files.image);
+      if (files.additionalImage0) allFiles.push(...files.additionalImage0);
+      if (files.additionalImage1) allFiles.push(...files.additionalImage1);
+      if (files.additionalImage2) allFiles.push(...files.additionalImage2);
+      if (files.additionalImage3) allFiles.push(...files.additionalImage3);
 
-      // Get AI analysis
-      const analysis = await copyService.generateCopy(titleHint, imageUrl, condition);
+      // Generate URLs for all images
+      const imageUrls = allFiles.map(file => 
+        `${req.protocol}://${req.get('host')}/uploads/${file.filename}`
+      );
+
+      console.log(`📸 Processing ${imageUrls.length} images for AI analysis`);
+
+      // Get AI analysis (primary image + additional context from other images)
+      const analysis = await copyService.generateCopy(titleHint, imageUrls[0], condition, imageUrls.slice(1));
 
       res.json({
         suggestions: analysis.titleOptions.map((title, index) => ({
@@ -94,7 +114,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         description: analysis.description,
         price: analysis.price,
         category: analysis.category,
-        imageUrl,
+        imageUrl: imageUrls[0], // Primary image URL
+        additionalImages: imageUrls.slice(1), // Additional image URLs
         confidence: analysis.confidence,
       });
     } catch (error) {

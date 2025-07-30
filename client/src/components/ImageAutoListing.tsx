@@ -25,12 +25,13 @@ interface ClassificationResult {
   price: number;
   category: string;
   imageUrl: string;
+  additionalImages?: string[];
   confidence: number;
 }
 
 export default function ImageAutoListing() {
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string>("");
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   const [classificationResult, setClassificationResult] = useState<ClassificationResult | null>(null);
   const [selectedTitle, setSelectedTitle] = useState<string>("");
   const [customTitle, setCustomTitle] = useState<string>("");
@@ -43,9 +44,14 @@ export default function ImageAutoListing() {
   const queryClient = useQueryClient();
 
   const classifyMutation = useMutation({
-    mutationFn: async (file: File) => {
+    mutationFn: async (files: File[]) => {
       const formData = new FormData();
-      formData.append('image', file);
+      // Add primary image (first file)
+      formData.append('image', files[0]);
+      // Add additional images
+      files.slice(1).forEach((file, index) => {
+        formData.append(`additionalImage${index}`, file);
+      });
       formData.append('condition', 'good');
       
       const response = await apiRequest('POST', '/api/classify-image', formData);
@@ -63,7 +69,7 @@ export default function ImageAutoListing() {
       setPrice(aiPrice.toString());
       
       toast({
-        title: "Image analyzed successfully!",
+        title: `${selectedFiles.length} image${selectedFiles.length > 1 ? 's' : ''} analyzed successfully!`,
         description: `AI detected ${data.category} - ₹${aiPrice.toLocaleString()} suggested`,
       });
     },
@@ -121,22 +127,46 @@ export default function ImageAutoListing() {
     },
   });
 
-  const handleFileSelect = (file: File) => {
-    if (file.size > 10 * 1024 * 1024) {
+  const handleFileSelect = (files: File[]) => {
+    // Validate files
+    const validFiles = files.filter(file => {
+      if (!file.type.startsWith('image/')) {
+        toast({
+          title: "Invalid file type",
+          description: `${file.name} is not an image file`,
+          variant: "destructive",
+        });
+        return false;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        toast({
+          title: "File too large",
+          description: `${file.name} is larger than 10MB`,
+          variant: "destructive",
+        });
+        return false;
+      }
+      return true;
+    });
+
+    if (validFiles.length === 0) return;
+
+    // Limit to 5 images max
+    const filesToProcess = validFiles.slice(0, 5);
+    if (validFiles.length > 5) {
       toast({
-        title: "File too large",
-        description: "Please select an image smaller than 10MB",
+        title: "Too many images",
+        description: "Maximum 5 images allowed. Using first 5 images.",
         variant: "destructive",
       });
-      return;
     }
 
-    setSelectedFile(file);
-    const url = URL.createObjectURL(file);
-    setPreviewUrl(url);
+    setSelectedFiles(filesToProcess);
+    const urls = filesToProcess.map(file => URL.createObjectURL(file));
+    setPreviewUrls(urls);
     
-    // Start classification
-    classifyMutation.mutate(file);
+    // Start classification with all files
+    classifyMutation.mutate(filesToProcess);
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -144,29 +174,19 @@ export default function ImageAutoListing() {
     setIsDragOver(false);
     
     const files = Array.from(e.dataTransfer.files);
-    const imageFile = files.find(file => file.type.startsWith('image/'));
-    
-    if (imageFile) {
-      handleFileSelect(imageFile);
-    } else {
-      toast({
-        title: "Invalid file type",
-        description: "Please select an image file (PNG, JPG, WEBP)",
-        variant: "destructive",
-      });
-    }
+    handleFileSelect(files);
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      handleFileSelect(file);
+    const files = e.target.files;
+    if (files) {
+      handleFileSelect(Array.from(files));
     }
   };
 
   const resetForm = () => {
-    setSelectedFile(null);
-    setPreviewUrl("");
+    setSelectedFiles([]);
+    setPreviewUrls([]);
     setClassificationResult(null);
     setSelectedTitle("");
     setCustomTitle("");
@@ -188,6 +208,7 @@ export default function ImageAutoListing() {
       description,
       price,
       imageUrl: classificationResult.imageUrl,
+      additionalImages: classificationResult.additionalImages || [],
       category: classificationResult.category,
       condition: 'good',
       isVerified: classificationResult.confidence >= 0.8,
@@ -228,38 +249,63 @@ export default function ImageAutoListing() {
               ref={fileInputRef}
               type="file"
               accept="image/*"
+              multiple
               onChange={handleInputChange}
               className="hidden"
             />
             
-            {previewUrl ? (
+            {previewUrls.length > 0 ? (
               <div className="space-y-4">
-                <img 
-                  src={previewUrl} 
-                  alt="Preview" 
-                  className="w-full h-48 object-cover rounded-lg border border-slate-200"
-                />
-                <Button 
-                  variant="outline" 
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    resetForm();
-                  }}
-                >
-                  Change Image
-                </Button>
+                <div className="grid grid-cols-2 gap-3">
+                  {previewUrls.map((url, index) => (
+                    <div key={index} className="relative">
+                      <img 
+                        src={url} 
+                        alt={`Preview ${index + 1}`} 
+                        className="w-full h-32 object-cover rounded-lg border border-slate-200"
+                      />
+                      {index === 0 && (
+                        <div className="absolute top-2 left-2 bg-purple-600 text-white text-xs px-2 py-1 rounded">
+                          Main
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      resetForm();
+                    }}
+                  >
+                    Clear All
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      fileInputRef.current?.click();
+                    }}
+                  >
+                    Add More
+                  </Button>
+                </div>
               </div>
             ) : (
               <>
                 <div className="mx-auto w-12 h-12 bg-slate-100 rounded-lg flex items-center justify-center mb-4">
                   <CloudUpload className="w-6 h-6 text-slate-500" />
                 </div>
-                <p className="text-lg font-medium text-slate-900 mb-2">Drop your image here</p>
+                <p className="text-lg font-medium text-slate-900 mb-2">Drop your images here</p>
                 <p className="text-sm text-slate-500 mb-4">or click to browse files</p>
                 <Button className="flipbot-gradient">
-                  Choose File
+                  Choose Images
                 </Button>
-                <p className="text-xs text-slate-400 mt-2">PNG, JPG up to 10MB</p>
+                <p className="text-xs text-slate-400 mt-2">Up to 5 images • PNG, JPG, WEBP • 10MB each</p>
               </>
             )}
           </div>
@@ -273,7 +319,7 @@ export default function ImageAutoListing() {
                 </div>
                 <Loader2 className="w-4 h-4 animate-spin text-purple-600" />
               </div>
-              <p className="text-sm text-slate-500 mt-2">Uploading and analyzing image...</p>
+              <p className="text-sm text-slate-500 mt-2">Uploading and analyzing {selectedFiles.length} image{selectedFiles.length > 1 ? 's' : ''}...</p>
             </div>
           )}
         </CardContent>
@@ -295,8 +341,8 @@ export default function ImageAutoListing() {
               <div className="mx-auto w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4">
                 <Sparkles className="w-8 h-8 text-slate-400" />
               </div>
-              <h3 className="text-lg font-medium text-slate-900 mb-2">Upload an image to get started</h3>
-              <p className="text-slate-500">Our AI will analyze your product and generate optimized listings.</p>
+              <h3 className="text-lg font-medium text-slate-900 mb-2">Upload images to get started</h3>
+              <p className="text-slate-500">Our AI will analyze your product from multiple angles and generate optimized listings.</p>
             </div>
           ) : (
             <div className="space-y-6">
