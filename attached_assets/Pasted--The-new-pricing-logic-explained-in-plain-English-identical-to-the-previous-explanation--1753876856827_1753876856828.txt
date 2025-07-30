@@ -1,0 +1,52 @@
+### The new pricing logic – explained in plain English
+
+\*(identical to the previous explanation, \**only the “depreciation model” sentence has been broadened to cover all product types)*
+
+1. **Start with two separate ways to estimate value**
+
+   * **Market comparables (comps)** – FlipBot looks at recent OLX ads for the *exact* make/model and gathers their asking prices.
+   * **Depreciation model** – FlipBot takes the item’s original retail price (phone, laptop, guitar, sofa – anything), then lowers it according to **age, usage indicators (e.g., mileage for cars, battery cycles for laptops), condition, and any category‑specific factors**.
+
+2. **Clean up the comps first**
+
+   * Throw away obvious outliers (e.g., a wildly overpriced ad) using a simple “keep prices inside a normal range” rule.
+   * Count how many good comps are left.
+
+3. **Blend the two numbers**
+
+   * If there are **lots of clean comps** (up to 20), the blended value leans heavily on the market data.
+   * If comps are **sparse or noisy**, it leans back toward the depreciation formula.
+   * This gives one *balanced* median price.
+
+4. **Generate three price suggestions**
+
+   | Strategy       | How it’s picked                       | Typical outcome                           |
+   | -------------- | ------------------------------------- | ----------------------------------------- |
+   | **Quick sale** | 25th percentile of comps (or \~‑10 %) | Should sell in a couple of days           |
+   | **Balanced**   | The blended median price              | Sells in about a week                     |
+   | **Max cash**   | 75th percentile of comps (or \~+10 %) | Highest return but might take a few weeks |
+
+5. **Colour‑code confidence**
+
+   * **Green** – plenty of comps, both methods agree (within 10 %).
+   * **Amber** – data’s a bit noisy; FlipBot shows a range.
+   * **Red** – very few comps *or* big disagreement; FlipBot warns the seller and asks them to double‑check.
+
+6. **Let the seller choose**
+
+   FlipBot shows the three radio buttons (Quick • Balanced • Max).
+   The choice they click becomes the final listing price.
+   If they enter their own figure, FlipBot records the difference so the algorithm can learn and improve next time.
+
+7. **Post‑listing nudge**
+
+   If a “red” listing hasn’t sold after three days, FlipBot can nudge the seller:
+   *“Ads like yours are moving around ₹95 k – want to adjust your price?”*
+
+---
+
+**Why this is better**
+
+* **Reflects today’s market** but never leaves the seller with an empty result (depreciation fallback).
+* **Transparent options**: sellers pick speed vs payoff instead of wrestling with a single mysterious number.
+* **Self‑improving**: every override feeds more data back into the model.

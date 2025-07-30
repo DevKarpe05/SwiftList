@@ -117,8 +117,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userAttributes: req.body.userAttributes || {},
       };
 
-      const pricingService = new StablePricingService();
-      const result = pricingService.calculatePrice(pricingInput);
+      const { HybridPricingService } = await import('./services/stablePricing');
+      const pricingService = new HybridPricingService();
+      const result = await pricingService.calculatePrice(pricingInput);
       
       // Add missing fields for compatibility and ensure price exists
       const response = {
