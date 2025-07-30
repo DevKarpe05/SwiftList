@@ -6,33 +6,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { apiRequest } from "@/lib/queryClient";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { Calculator, AlertCircle, CheckCircle, TrendingUp } from "lucide-react";
-
-interface AttributeConfig {
-  field: string;
-  label: string;
-  type: 'select' | 'number' | 'text' | 'range';
-  required: boolean;
-  priceImpact: 'critical' | 'moderate' | 'minor';
-  options?: string[];
-  placeholder?: string;
-  validation?: {
-    min?: number;
-    max?: number;
-    pattern?: string;
-  };
-}
-
-interface CategoryAttributes {
-  hasAttributes: boolean;
-  categoryName: string;
-  attributes: AttributeConfig[];
-  confidenceThreshold: number;
-}
 
 interface SmartPricingResult {
   // Core pricing strategies
@@ -43,18 +20,6 @@ interface SmartPricingResult {
   // Confidence and transparency
   confidence: 'green' | 'amber' | 'red';
   confidenceScore?: number;
-  
-  // Market analysis
-  marketComps?: Array<{
-    price: number;
-    title: string;
-    location: string;
-    age: number;
-    source: 'olx' | 'quikr';
-  }>;
-  marketMedian?: number;
-  depreciationValue?: number;
-  blendWeight?: number;
   
   // Applied factors for transparency
   appliedFactors: Array<{
@@ -96,13 +61,7 @@ export default function SmartPricingForm({
   const [pricingResult, setPricingResult] = useState<SmartPricingResult | null>(null);
   const { toast } = useToast();
 
-  // Fetch category attributes
-  const { data: categoryData } = useQuery<CategoryAttributes>({
-    queryKey: ['/api/category-attributes', category],
-    enabled: !!category,
-  });
-
-  // Smart pricing calculation
+  // Simple pricing calculation
   const pricingMutation = useMutation({
     mutationFn: async (data: any) => {
       const response = await apiRequest('POST', '/api/smart-pricing', data);
@@ -110,23 +69,15 @@ export default function SmartPricingForm({
     },
     onSuccess: (result: SmartPricingResult) => {
       setPricingResult(result);
-      // Use medianPrice from the new pricing structure
+      // Use medianPrice from the pricing result
       const priceToUse = result.medianPrice || result.finalPrice || 0;
-      const confidenceToUse = typeof result.confidence === 'string' ? 0.8 : result.confidence;
+      const confidenceToUse = result.confidenceScore || 0.8;
       onPriceUpdate(priceToUse, confidenceToUse);
       
-      if (result.needsUserInput && result.missingCriticalAttributes && result.missingCriticalAttributes.length > 0) {
-        toast({
-          title: "More info needed for accurate pricing",
-          description: `Please provide: ${result.missingCriticalAttributes.join(', ')}`,
-          variant: "default",
-        });
-      } else {
-        toast({
-          title: "Smart pricing calculated!",
-          description: `Adjusted price: ₹${(result.medianPrice || result.finalPrice || 0).toLocaleString()}`,
-        });
-      }
+      toast({
+        title: "AI pricing calculated!",
+        description: `Suggested price: ₹${priceToUse.toLocaleString()}`,
+      });
     },
     onError: (error) => {
       if (isUnauthorizedError(error)) {
@@ -151,27 +102,19 @@ export default function SmartPricingForm({
   // Calculate pricing when inputs change
   useEffect(() => {
     if (category && basePrice > 0) {
-      console.log('🔍 SmartPricingForm: Triggering pricing calculation with:', {
-        category,
-        basePrice,
-        condition,
-        aiConfidence: aiConfidence / 100,
-        userAttributes,
-        extraInfo,
-      });
-      
       const pricingData = {
+        productName: `${category} item`,
         category,
-        basePrice,
         condition,
-        aiConfidence: aiConfidence / 100,
-        userAttributes,
-        extraInfo,
+        brand: userAttributes.brand || '',
+        model: userAttributes.model || '',
+        additionalInfo: extraInfo || `Base price: ₹${basePrice}`,
       };
       
+      console.log('🔍 Simple pricing calculation with:', pricingData);
       pricingMutation.mutate(pricingData);
     }
-  }, [category, basePrice, condition, aiConfidence, userAttributes, extraInfo]);
+  }, [category, basePrice, condition, userAttributes, extraInfo]);
 
   const handleAttributeChange = (field: string, value: string | number) => {
     setUserAttributes(prev => ({
@@ -180,253 +123,89 @@ export default function SmartPricingForm({
     }));
   };
 
-  if (!categoryData?.hasAttributes) {
+  // Simplified - no complex attributes needed
+  const showSimpleForm = category && basePrice > 0;
+
+  if (!showSimpleForm) {
     return null;
   }
-
-  const criticalAttributes = categoryData?.attributes?.filter((attr: AttributeConfig) => attr.priceImpact === 'critical') || [];
-  const hasUnfilledCritical = criticalAttributes.some((attr: AttributeConfig) => 
-    attr.required && !userAttributes[attr.field]
-  );
 
   return (
     <Card className={className}>
       <CardHeader>
         <CardTitle className="flex items-center space-x-2">
           <Calculator className="w-5 h-5" />
-          <span>Smart Pricing for {categoryData?.categoryName || 'Product'}</span>
+          <span>AI Pricing Analysis</span>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        {/* Critical Attributes */}
-        {criticalAttributes.length > 0 && (
+        {/* Simple Brand/Model inputs */}
+        <div className="grid grid-cols-2 gap-4">
           <div>
-            <Label className="text-sm font-medium text-slate-700 mb-3 block">
-              Critical Information for Accurate Pricing
-            </Label>
-            <div className="grid gap-4">
-              {criticalAttributes.map((attr: AttributeConfig) => (
-                <div key={attr.field}>
-                  <Label htmlFor={attr.field} className="text-sm font-medium mb-1 block">
-                    {attr.label}
-                    {attr.required && <span className="text-red-500 ml-1">*</span>}
-                  </Label>
-                  
-                  {attr.type === 'select' && (
-                    <Select
-                      value={userAttributes[attr.field] as string || ""}
-                      onValueChange={(value) => handleAttributeChange(attr.field, value)}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder={`Select ${attr.label.toLowerCase()}`} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {attr.options?.map((option: string) => (
-                          <SelectItem key={option} value={option}>
-                            {option}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                  
-                  {attr.type === 'number' && (
-                    <Input
-                      id={attr.field}
-                      type="number"
-                      value={userAttributes[attr.field] || ""}
-                      onChange={(e) => handleAttributeChange(attr.field, parseInt(e.target.value) || 0)}
-                      placeholder={attr.placeholder}
-                      min={attr.validation?.min}
-                      max={attr.validation?.max}
-                    />
-                  )}
-                  
-                  {attr.type === 'text' && (
-                    <Input
-                      id={attr.field}
-                      value={userAttributes[attr.field] as string || ""}
-                      onChange={(e) => handleAttributeChange(attr.field, e.target.value)}
-                      placeholder={attr.placeholder}
-                    />
-                  )}
-                </div>
-              ))}
-            </div>
+            <Label htmlFor="brand">Brand (Optional)</Label>
+            <Input
+              id="brand"
+              placeholder="e.g. Apple, Samsung"
+              value={userAttributes.brand || ''}
+              onChange={(e) => handleAttributeChange('brand', e.target.value)}
+            />
           </div>
-        )}
-
-        {/* Optional Attributes */}
-        {(categoryData?.attributes?.filter((attr: AttributeConfig) => attr.priceImpact !== 'critical') || []).length > 0 && (
           <div>
-            <Label className="text-sm font-medium text-slate-700 mb-3 block">
-              Additional Details (Optional)
-            </Label>
-            <div className="grid gap-3">
-              {categoryData?.attributes
-                ?.filter((attr: AttributeConfig) => attr.priceImpact !== 'critical')
-                .map((attr: AttributeConfig) => (
-                  <div key={attr.field}>
-                    <Label htmlFor={attr.field} className="text-xs text-slate-600 mb-1 block">
-                      {attr.label}
-                    </Label>
-                    
-                    {attr.type === 'select' && (
-                      <Select
-                        value={userAttributes[attr.field] as string || ""}
-                        onValueChange={(value) => handleAttributeChange(attr.field, value)}
-                      >
-                        <SelectTrigger className="h-8">
-                          <SelectValue placeholder={`Select ${attr.label.toLowerCase()}`} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {attr.options?.map((option: string) => (
-                            <SelectItem key={option} value={option}>
-                              {option}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                    
-                    {attr.type === 'text' && (
-                      <Input
-                        id={attr.field}
-                        className="h-8"
-                        value={userAttributes[attr.field] as string || ""}
-                        onChange={(e) => handleAttributeChange(attr.field, e.target.value)}
-                        placeholder={attr.placeholder}
-                      />
-                    )}
-                  </div>
-                ))}
-            </div>
+            <Label htmlFor="model">Model (Optional)</Label>
+            <Input
+              id="model"
+              placeholder="e.g. iPhone 13, Galaxy S23"
+              value={userAttributes.model || ''}
+              onChange={(e) => handleAttributeChange('model', e.target.value)}
+            />
           </div>
-        )}
-
-        {/* Extra Information */}
-        <div>
-          <Label htmlFor="extraInfo" className="text-sm font-medium text-slate-700 mb-2 block">
-            Any key details that affect price?
-          </Label>
-          <Textarea
-            id="extraInfo"
-            value={extraInfo}
-            onChange={(e) => setExtraInfo(e.target.value)}
-            placeholder="e.g., service record, warranty, defects, accidents, original purchase receipt..."
-            className="resize-none"
-            rows={3}
-          />
-          <p className="text-xs text-slate-500 mt-1">
-            Mention any service history, damage, warranty details, or special features
-          </p>
         </div>
 
-        {/* Pricing Result */}
+        {/* Extra info */}
+        <div>
+          <Label htmlFor="extraInfo">Additional Details (Optional)</Label>
+          <Textarea
+            id="extraInfo"
+            placeholder="Any other details that might affect pricing..."
+            value={extraInfo}
+            onChange={(e) => setExtraInfo(e.target.value)}
+          />
+        </div>
+
+        {/* Pricing Results */}
         {pricingResult && (
-          <div className="border-t pt-4">
+          <div className="mt-6 p-4 bg-slate-50 rounded-lg">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="font-medium text-slate-900">Hybrid Pricing Analysis</h3>
+              <h4 className="font-medium text-slate-900">AI Pricing Suggestion</h4>
               <Badge 
-                variant={
-                  pricingResult.confidence === 'green' || 
-                  (typeof pricingResult.confidence === 'number' && pricingResult.confidence >= 0.8) 
-                    ? "default" : "secondary"
-                }
-                className="flex items-center space-x-1"
+                variant={pricingResult.confidence === 'green' ? 'default' : 
+                        pricingResult.confidence === 'amber' ? 'secondary' : 'destructive'}
               >
-                {(pricingResult.confidence === 'green' || 
-                  (typeof pricingResult.confidence === 'number' && pricingResult.confidence >= 0.8)) ? (
-                  <CheckCircle className="w-3 h-3" />
-                ) : (
-                  <AlertCircle className="w-3 h-3" />
-                )}
-                <span>
-                  {typeof pricingResult.confidence === 'string' 
-                    ? pricingResult.confidence.toUpperCase()
-                    : `${Math.round(pricingResult.confidence * 100)}%`} confidence
-                </span>
+                {pricingResult.confidence === 'green' ? 'High Confidence' : 
+                 pricingResult.confidence === 'amber' ? 'Medium Confidence' : 'Low Confidence'}
               </Badge>
             </div>
-
-            <div className="bg-slate-50 rounded-lg p-4 space-y-3">
-              {/* Three pricing strategies */}
-              <div className="grid grid-cols-3 gap-3">
-                <div className="p-3 bg-blue-50 rounded-lg text-center">
-                  <div className="text-xs text-blue-600 font-medium">⚡ Quick Sale</div>
-                  <div className="text-lg font-bold text-blue-700">
-                    ₹{pricingResult.quickPrice.toLocaleString()}
-                  </div>
-                  <div className="text-xs text-blue-600">1-2 days</div>
-                </div>
-                
-                <div className="p-3 bg-green-50 rounded-lg text-center border-2 border-green-200">
-                  <div className="text-xs text-green-600 font-medium">⚖️ Balanced</div>
-                  <div className="text-lg font-bold text-green-700">
-                    ₹{pricingResult.medianPrice.toLocaleString()}
-                  </div>
-                  <div className="text-xs text-green-600">~1 week</div>
-                </div>
-                
-                <div className="p-3 bg-purple-50 rounded-lg text-center">
-                  <div className="text-xs text-purple-600 font-medium">💰 Max Cash</div>
-                  <div className="text-lg font-bold text-purple-700">
-                    ₹{pricingResult.maxPrice.toLocaleString()}
-                  </div>
-                  <div className="text-xs text-purple-600">2-3 weeks</div>
-                </div>
+            
+            <div className="space-y-2">
+              <div className="flex justify-between items-center">
+                <span className="text-sm text-slate-600">Quick Sale:</span>
+                <span className="font-semibold">₹{pricingResult.quickPrice?.toLocaleString()}</span>
               </div>
-              
-              {/* Market analysis summary */}
-              {pricingResult.marketComps && pricingResult.marketComps.length > 0 && (
-                <div className="p-2 bg-white rounded border">
-                  <div className="text-sm text-slate-600">
-                    <strong>Market Analysis:</strong> {pricingResult.marketComps.length} comparables found
-                    {pricingResult.blendWeight !== undefined && (
-                      <span className="ml-2 text-xs">
-                        ({Math.round(pricingResult.blendWeight * 100)}% market data, {Math.round((1 - pricingResult.blendWeight) * 100)}% depreciation)
-                      </span>
-                    )}
-                  </div>
-                  {pricingResult.sellingTimeEstimate && (
-                    <div className="text-xs text-slate-500 mt-1">
-                      💡 {pricingResult.sellingTimeEstimate}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {pricingResult.appliedFactors.length > 0 && (
-                <div>
-                  <h4 className="text-xs font-medium text-slate-700 mb-2 flex items-center">
-                    <TrendingUp className="w-3 h-3 mr-1" />
-                    Price Adjustments Applied
-                  </h4>
-                  <div className="space-y-1">
-                    {pricingResult.appliedFactors.map((factor, index) => (
-                      <div key={index} className="flex justify-between text-xs">
-                        <span className="text-slate-600">{factor.description}</span>
-                        <span className={`font-medium ${
-                          factor.impact > 1 ? 'text-green-600' : 
-                          factor.impact < 1 ? 'text-red-600' : 'text-slate-600'
-                        }`}>
-                          {factor.impact > 1 ? '+' : ''}{Math.round((factor.impact - 1) * 100)}%
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {hasUnfilledCritical && (
-                <div className="flex items-start space-x-2 text-xs text-amber-700 bg-amber-50 p-2 rounded">
-                  <AlertCircle className="w-3 h-3 mt-0.5 flex-shrink-0" />
-                  <span>
-                    Fill in critical details above for more accurate pricing
-                  </span>
-                </div>
-              )}
+              <div className="flex justify-between items-center bg-purple-50 px-2 py-1 rounded">
+                <span className="text-sm font-medium text-purple-700">Recommended:</span>
+                <span className="font-bold text-purple-900">₹{pricingResult.medianPrice?.toLocaleString()}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-sm text-slate-600">Max Cash:</span>
+                <span className="font-semibold">₹{pricingResult.maxPrice?.toLocaleString()}</span>
+              </div>
             </div>
+            
+            {pricingResult.appliedFactors && pricingResult.appliedFactors.length > 0 && (
+              <div className="mt-3 text-xs text-slate-500 border-t pt-2">
+                <strong>Analysis:</strong> {pricingResult.appliedFactors[0]?.description}
+              </div>
+            )}
           </div>
         )}
       </CardContent>

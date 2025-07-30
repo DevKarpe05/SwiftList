@@ -105,57 +105,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Smart pricing endpoint - now using hybrid pricing
+  // Simple pricing endpoint - using OpenAI
   app.post('/api/smart-pricing', isAuthenticated, async (req: any, res) => {
     try {
+      const { simplePricingService } = await import('./services/simplePricing');
+      
       const pricingInput = {
-        category: req.body.category || '',
-        basePrice: parseFloat(req.body.basePrice) || 0,
+        productName: req.body.productName || 'Unknown Product',
+        category: req.body.category || 'general',
         condition: req.body.condition || 'good',
-        userAttributes: req.body.userAttributes || {},
+        brand: req.body.brand,
+        model: req.body.model,
+        additionalInfo: req.body.additionalInfo,
       };
 
-      const { HybridPricingService } = await import('./services/stablePricing');
-      const pricingService = new HybridPricingService();
-      const result = await pricingService.calculatePrice(pricingInput);
+      const result = await simplePricingService.suggestPrice(pricingInput);
       
-      // Add missing fields for compatibility and ensure price exists
+      // Format response to match expected interface
       const response = {
-        ...result,
-        suggestedPrice: result.medianPrice, // Backward compatibility
-        finalPrice: result.medianPrice,     // Backward compatibility
+        // Three pricing strategies based on the suggested price
+        quickPrice: Math.round(result.suggestedPrice * 0.92), // 8% below for quick sale
+        medianPrice: result.suggestedPrice,                   // Main suggested price
+        maxPrice: Math.round(result.suggestedPrice * 1.08),   // 8% above for max cash
+        
+        // Confidence and transparency
+        confidence: result.confidence > 0.8 ? 'green' : result.confidence > 0.6 ? 'amber' : 'red',
+        confidenceScore: result.confidence,
+        
+        // Applied factors for transparency
+        appliedFactors: [
+          {
+            factor: 'AI Analysis',
+            impact: 1.0,
+            description: result.reasoning,
+          }
+        ],
+        
+        // Recommendations
+        recommendedStrategy: 'balanced' as const,
+        sellingTimeEstimate: result.confidence > 0.8 ? '3-7 days' : '1-2 weeks',
+        
+        // Backward compatibility
+        finalPrice: result.suggestedPrice, 
+        priceRange: result.priceRange,
         missingCriticalAttributes: [],
         needsUserInput: false,
       };
       
       res.json(response);
     } catch (error) {
-      console.error("Hybrid pricing error:", error);
+      console.error("Simple pricing error:", error);
       res.status(500).json({ 
         message: error instanceof Error ? error.message : "Failed to calculate pricing" 
       });
     }
   });
 
-  // Get category attributes endpoint
+  // Get category attributes endpoint - simplified (no longer needed)
   app.get('/api/category-attributes/:category', isAuthenticated, async (req: any, res) => {
     try {
-      const { getCategoryConfig } = await import('../shared/pricing-attributes');
-      const categoryConfig = getCategoryConfig(req.params.category);
-      
-      if (!categoryConfig) {
-        return res.json({ 
-          hasAttributes: false,
-          attributes: [],
-          message: 'No specific attributes required for this category'
-        });
-      }
-
-      res.json({
-        hasAttributes: true,
-        categoryName: categoryConfig.name,
-        attributes: categoryConfig.attributes,
-        confidenceThreshold: categoryConfig.confidenceThreshold,
+      // Simplified - no complex attributes needed anymore
+      res.json({ 
+        hasAttributes: false,
+        attributes: [],
+        message: 'Using simplified AI-based pricing'
       });
     } catch (error) {
       console.error("Category attributes error:", error);
