@@ -291,13 +291,13 @@ export const PRICING_CATEGORIES: Record<string, CategoryConfig> = {
 
 // Price impact multipliers
 export const PRICE_MULTIPLIERS = {
-  // Year depreciation (per year old)
+  // Year depreciation (per year old) - Now handled in smartPricing.ts with more conservative rates
   yearDepreciation: {
-    cars: 0.10, // 10% per year
-    smartphones: 0.20, // 20% per year
-    laptops: 0.15, // 15% per year
-    bikes: 0.12, // 12% per year
-    electronics: 0.18, // 18% per year
+    cars: 0.08, // 8% per year
+    smartphones: 0.15, // 15% per year
+    laptops: 0.12, // 12% per year
+    bikes: 0.10, // 10% per year
+    electronics: 0.12, // 12% per year
   },
 
   // Brand multipliers

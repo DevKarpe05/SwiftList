@@ -113,8 +113,21 @@ export class SmartPricingService {
       const currentYear = new Date().getFullYear();
       const yearsOld = Math.max(0, currentYear - year);
       
-      const depreciationRate = PRICE_MULTIPLIERS.yearDepreciation[categoryKey as keyof typeof PRICE_MULTIPLIERS.yearDepreciation] || 0.15;
-      const yearMultiplier = Math.max(0.4, 1 - (yearsOld * depreciationRate)); // Higher minimum retention
+      // Use much more conservative depreciation rates
+      let yearMultiplier = 1.0;
+      if (yearsOld > 0) {
+        if (categoryKey === 'cars') {
+          yearMultiplier = Math.max(0.6, 1 - (yearsOld * 0.08)); // 8% per year, min 60%
+        } else if (categoryKey === 'laptops') {
+          yearMultiplier = Math.max(0.5, 1 - (yearsOld * 0.12)); // 12% per year, min 50%
+        } else if (categoryKey === 'smartphones') {
+          yearMultiplier = Math.max(0.4, 1 - (yearsOld * 0.15)); // 15% per year, min 40%
+        } else {
+          yearMultiplier = Math.max(0.5, 1 - (yearsOld * 0.10)); // 10% per year, min 50%
+        }
+      }
+      
+      console.log(`Pricing Debug - Category: ${categoryKey}, Years Old: ${yearsOld}, Base Price: ${adjustedPrice}, Year Multiplier: ${yearMultiplier}`);
       
       adjustedPrice *= yearMultiplier;
       appliedFactors.push({
@@ -210,6 +223,9 @@ export class SmartPricingService {
     }
 
     const finalPrice = Math.max(500, Math.round(adjustedPrice)); // Absolute minimum ₹500
+    
+    console.log(`Pricing Debug - Final calculation: Base ${input.basePrice} -> Adjusted ${adjustedPrice} -> Final ${finalPrice}`);
+    console.log(`Applied factors:`, appliedFactors);
 
     return {
       finalPrice,
