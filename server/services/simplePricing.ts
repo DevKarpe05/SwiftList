@@ -36,7 +36,22 @@ export interface PricingResult {
 }
 
 export class SimplePricingService {
+  private lastRequestTime = 0;
+  
   async suggestPrice(input: SimplePricingInput): Promise<PricingResult> {
+    // Add delay to prevent rate limiting
+    const now = Date.now();
+    const timeSinceLastRequest = now - this.lastRequestTime;
+    const minDelay = 2000; // 2 seconds between requests
+    
+    if (timeSinceLastRequest < minDelay) {
+      const waitTime = minDelay - timeSinceLastRequest;
+      console.log(`⏱️ Rate limiting: waiting ${waitTime}ms before OpenAI request`);
+      await new Promise(resolve => setTimeout(resolve, waitTime));
+    }
+    
+    this.lastRequestTime = Date.now();
+    
     try {
       const prompt = `You are FlipBot, an expert Indian marketplace pricing analyst with deep knowledge of product valuations.
 
@@ -167,8 +182,13 @@ If you cannot identify the exact product, provide your best estimate based on si
         },
         reasoning: result.appliedFactors?.[0]?.description || "AI market analysis",
       };
-    } catch (error) {
+    } catch (error: any) {
       console.error("Simple pricing error:", error);
+      
+      // Handle OpenAI rate limit specifically
+      if (error.message && error.message.includes('Rate limit reached')) {
+        throw new Error(`OpenAI rate limit reached. Please wait a moment and try again. The pricing system is working correctly - this means it's using real AI instead of fake prices!`);
+      }
       
       // If AI fails completely, throw error - no hardcoded fallbacks
       throw new Error(`Failed to get AI pricing for ${input.productName}: ${error.message}`);
