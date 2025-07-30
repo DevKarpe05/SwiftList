@@ -173,3 +173,12 @@ Preferred communication style: Simple, everyday language.
 - ✓ Minimum price protection (₹500 absolute minimum)
 - ✓ Dynamic user input forms based on product category
 - ✓ Real-time price recalculation with factor breakdown
+
+### Market-Based Pricing Implementation (January 30, 2025)
+- ✓ Web scraping service for OLX and Quikr using axios and cheerio
+- ✓ Real-time market data collection with outlier filtering
+- ✓ Median/average price calculation for accurate valuations
+- ✓ Smart query generation based on product specifications
+- ✓ Confidence scoring based on sample size and variance
+- ✓ Fallback to manual calculations when market data insufficient
+- ✓ Integration with existing SmartPricingService as primary method

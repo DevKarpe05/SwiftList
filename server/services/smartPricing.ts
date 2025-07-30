@@ -1,4 +1,5 @@
 import { getCategoryConfig, PRICE_MULTIPLIERS, type CategoryConfig } from "@shared/pricing-attributes";
+import { MarketPricingService } from './marketPricingService';
 
 export interface SmartPricingInput {
   category: string;
@@ -23,7 +24,9 @@ export interface SmartPricingResult {
 }
 
 export class SmartPricingService {
-  calculatePrice(input: SmartPricingInput): SmartPricingResult {
+  private marketPricingService = new MarketPricingService();
+
+  async calculatePrice(input: SmartPricingInput): Promise<SmartPricingResult> {
     const categoryConfig = getCategoryConfig(input.category);
     
     if (!categoryConfig) {
@@ -55,7 +58,13 @@ export class SmartPricingService {
       };
     }
 
-    // Calculate precise price with all factors
+    // Try to get market pricing first
+    const marketPricing = await this.getMarketBasedPricing(input, categoryConfig);
+    if (marketPricing && marketPricing.confidence > 0.7) {
+      return marketPricing;
+    }
+
+    // Fallback to manual calculation if market data is insufficient
     return this.calculatePrecisePrice(input, categoryConfig);
   }
 
@@ -70,6 +79,85 @@ export class SmartPricingService {
         !userAttributes[attr.field]
       )
       .map(attr => attr.field);
+  }
+
+  private async getMarketBasedPricing(
+    input: SmartPricingInput,
+    config: CategoryConfig
+  ): Promise<SmartPricingResult | null> {
+    try {
+      const userAttrs = input.userAttributes || {};
+      
+      // Extract key product details for market search
+      const productCategory = config.name;
+      const brand = userAttrs.brand as string;
+      const model = userAttrs.model as string;
+      
+      console.log(`Market Pricing - Searching for: ${brand} ${model} in ${productCategory}`);
+      
+      // Get market analysis
+      const marketAnalysis = await this.marketPricingService.getPricingAnalysis(
+        productCategory,
+        brand,
+        model,
+        userAttrs
+      );
+      
+      if (marketAnalysis.sampleSize < 3) {
+        console.log(`Market Pricing - Insufficient data: ${marketAnalysis.sampleSize} samples`);
+        return null; // Not enough market data
+      }
+      
+      // Use median price as it's more resistant to outliers
+      let finalPrice = marketAnalysis.medianPrice;
+      
+      // Apply condition adjustments to market price
+      const conditionMultiplier = PRICE_MULTIPLIERS.conditionImpact[input.condition];
+      finalPrice *= conditionMultiplier;
+      
+      // Apply age adjustment if we have year data
+      if (userAttrs.year || userAttrs.purchaseYear) {
+        const year = parseInt(userAttrs.year as string || userAttrs.purchaseYear as string);
+        const currentYear = new Date().getFullYear();
+        const yearsOld = Math.max(0, currentYear - year);
+        
+        // Market prices might already reflect age, so apply lighter depreciation
+        if (yearsOld > 0) {
+          const ageMultiplier = Math.max(0.7, 1 - (yearsOld * 0.05)); // Very conservative 5% per year
+          finalPrice *= ageMultiplier;
+        }
+      }
+      
+      finalPrice = Math.max(500, Math.round(finalPrice));
+      
+      console.log(`Market Pricing - Result: ₹${finalPrice} (from ${marketAnalysis.sampleSize} samples)`);
+      
+      return {
+        finalPrice,
+        priceRange: {
+          min: Math.round(marketAnalysis.priceRange.min * conditionMultiplier),
+          max: Math.round(marketAnalysis.priceRange.max * conditionMultiplier),
+        },
+        confidence: marketAnalysis.confidence,
+        missingCriticalAttributes: [],
+        appliedFactors: [
+          {
+            factor: 'market_data',
+            impact: 1.0,
+            description: `Based on ${marketAnalysis.sampleSize} similar listings`,
+          },
+          {
+            factor: 'condition',
+            impact: conditionMultiplier,
+            description: `${input.condition} condition adjustment`,
+          },
+        ],
+        needsUserInput: false,
+      };
+    } catch (error) {
+      console.error('Market pricing failed:', error);
+      return null;
+    }
   }
 
   private calculatePrecisePrice(

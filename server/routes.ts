@@ -108,7 +108,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Smart pricing endpoint
   app.post('/api/smart-pricing', isAuthenticated, async (req: any, res) => {
     try {
-      const { smartPricingService } = await import('./services/smartPricing');
+      const { SmartPricingService } = await import('./services/smartPricing');
       
       const pricingInput = {
         category: req.body.category || '',
@@ -119,7 +119,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         extraInfo: req.body.extraInfo || '',
       };
 
-      const result = smartPricingService.calculatePrice(pricingInput);
+      const pricingService = new SmartPricingService();
+      const result = await pricingService.calculatePrice(pricingInput);
       
       res.json(result);
     } catch (error) {
