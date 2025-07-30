@@ -185,8 +185,9 @@ Preferred communication style: Simple, everyday language.
 
 ### Stable Pricing System (January 30, 2025)
 - ✓ Replaced aggressive SmartPricing with StablePricingService
-- ✓ Conservative depreciation (max 3% per year, 80% minimum retention)
+- ✓ Ultra-conservative depreciation (max 2% per year, 92% minimum retention)
 - ✓ Limited brand premium (max 15% instead of 40%+)
 - ✓ Fixed confidence scoring to prevent UI fluctuations
-- ✓ Minimal adjustment factors to avoid price tanking
-- ✓ Higher minimum price floor (₹500) for realistic valuations
+- ✓ Conservative condition adjustments (good: 10%, fair: 15% reduction)
+- ✓ Higher minimum price floor (₹1,000) for realistic valuations
+- ✓ Maximum total price reduction: ~22% even for 5-year-old items

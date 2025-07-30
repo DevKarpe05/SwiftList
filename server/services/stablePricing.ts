@@ -27,8 +27,17 @@ export class StablePricingService {
     
     console.log(`Stable Pricing - Base: ₹${input.basePrice}, Category: ${input.category}`);
     
-    // Only apply condition factor - no other aggressive adjustments
-    const conditionMultiplier = PRICE_MULTIPLIERS.conditionImpact[input.condition] || 0.85;
+    // Apply very conservative condition factor 
+    const conservativeConditionMultipliers = {
+      'new': 1.0,
+      'like-new': 0.95,
+      'good': 0.9,  // Only 10% reduction for "good" instead of 15%
+      'fair': 0.85, // Only 15% reduction for "fair" instead of 30%
+      'needs-repair': 0.75 // 25% reduction for needs repair instead of 50%
+    };
+    
+    const conditionMultiplier = conservativeConditionMultipliers[input.condition] || 0.9;
+    
     adjustedPrice *= conditionMultiplier;
     
     appliedFactors.push({
@@ -52,32 +61,35 @@ export class StablePricingService {
       }
     }
     
-    // Minimal age depreciation (max 3% per year, minimum 80% retention)
+    // Ultra-conservative age depreciation (max 2% per year, minimum 90% retention)
     if (userAttrs.year || userAttrs.purchaseYear) {
       const year = parseInt(userAttrs.year as string || userAttrs.purchaseYear as string);
-      if (!isNaN(year) && year > 1990) { // Sanity check
+      if (!isNaN(year) && year > 1990 && year <= new Date().getFullYear()) { // Sanity check
         const currentYear = new Date().getFullYear();
         const yearsOld = Math.max(0, currentYear - year);
         
-        // Very conservative depreciation
-        const depreciation = Math.min(0.2, yearsOld * 0.03); // Max 20% total, 3% per year
-        const yearMultiplier = Math.max(0.8, 1 - depreciation);
-        
-        if (yearMultiplier < 1.0) {
+        // Ultra-conservative depreciation - only for items older than 1 year
+        if (yearsOld > 1) {
+          const depreciation = Math.min(0.08, (yearsOld - 1) * 0.02); // Max 8% total, 2% per year after first year
+          const yearMultiplier = Math.max(0.92, 1 - depreciation); // Minimum 92% retention
+          
           adjustedPrice *= yearMultiplier;
           appliedFactors.push({
             factor: 'age',
             impact: yearMultiplier,
             description: `${yearsOld} years old`,
           });
+          
+          console.log(`Age depreciation: ${yearsOld} years -> ${(depreciation * 100).toFixed(1)}% reduction`);
         }
       }
     }
     
-    // Ensure minimum price and round
-    const finalPrice = Math.max(500, Math.round(adjustedPrice));
+    // Ensure minimum price and round - higher minimum for realistic values
+    const finalPrice = Math.max(1000, Math.round(adjustedPrice));
     
-    console.log(`Stable Pricing - Final: ₹${finalPrice} (factors: ${appliedFactors.length})`);
+    console.log(`Stable Pricing - Base: ₹${input.basePrice} -> Adjusted: ₹${Math.round(adjustedPrice)} -> Final: ₹${finalPrice}`);
+    console.log(`Applied factors:`, appliedFactors.map(f => `${f.factor}: ${(f.impact * 100).toFixed(1)}%`));
     
     return {
       finalPrice,
