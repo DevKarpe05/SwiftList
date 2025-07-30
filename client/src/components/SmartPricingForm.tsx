@@ -99,22 +99,27 @@ export default function SmartPricingForm({
     },
   });
 
-  // Calculate pricing when inputs change
+  // Only recalculate pricing when user provides meaningful additional information
   useEffect(() => {
-    if (category && basePrice > 0) {
+    // Don't auto-trigger pricing - only when user actually adds brand/model/extra info
+    const hasUserInput = (userAttributes.brand && userAttributes.brand.length > 2) || 
+                         (userAttributes.model && userAttributes.model.length > 2) || 
+                         (extraInfo && extraInfo.length > 10);
+    
+    if (category && basePrice > 0 && hasUserInput) {
       const pricingData = {
         productName: `${category} item`,
         category,
         condition,
         brand: userAttributes.brand || '',
         model: userAttributes.model || '',
-        additionalInfo: extraInfo || `Base price: ₹${basePrice}`,
+        additionalInfo: extraInfo || `Brand: ${userAttributes.brand}, Model: ${userAttributes.model}`,
       };
       
-      console.log('🔍 Simple pricing calculation with:', pricingData);
+      console.log('🔍 User added details, recalculating pricing with:', pricingData);
       pricingMutation.mutate(pricingData);
     }
-  }, [category, basePrice, condition, userAttributes, extraInfo]);
+  }, [userAttributes.brand, userAttributes.model, extraInfo]); // Only watch user inputs, not basePrice
 
   const handleAttributeChange = (field: string, value: string | number) => {
     setUserAttributes(prev => ({
@@ -166,10 +171,13 @@ export default function SmartPricingForm({
           <Label htmlFor="extraInfo">Additional Details (Optional)</Label>
           <Textarea
             id="extraInfo"
-            placeholder="Any other details that might affect pricing..."
+            placeholder="Add specific details to refine pricing (e.g., warranty, condition notes, accessories)..."
             value={extraInfo}
             onChange={(e) => setExtraInfo(e.target.value)}
           />
+          <p className="text-xs text-slate-500 mt-1">
+            Only add details if you want to refine pricing - the initial AI analysis is already quite accurate
+          </p>
         </div>
 
         {/* Pricing Results */}
