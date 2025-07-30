@@ -47,8 +47,10 @@ export class StablePricingService {
     });
     
     // Very light brand adjustment (max 15% premium)
-    if (userAttrs.brand) {
-      const brandMultiplier = PRICE_MULTIPLIERS.brandPremiums[userAttrs.brand as string] || 1.0;
+    if (userAttrs.brand && input.category) {
+      // Get category-specific brand multipliers
+      const categoryBrands = PRICE_MULTIPLIERS.brandMultipliers[input.category as keyof typeof PRICE_MULTIPLIERS.brandMultipliers];
+      const brandMultiplier = categoryBrands?.[userAttrs.brand as string] || 1.0;
       const lightBrandMultiplier = Math.min(1.15, Math.max(1.0, brandMultiplier));
       
       if (lightBrandMultiplier > 1.0) {
