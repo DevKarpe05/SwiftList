@@ -97,7 +97,15 @@ STRICT JSON FORMAT:
   ]
 }
 
-ABSOLUTELY CRITICAL: Never use generic fallback pricing. Each product must receive individualized market analysis.`;
+ABSOLUTELY CRITICAL: Never use generic fallback pricing. Each product must receive individualized market analysis.
+
+YOU MUST ALWAYS RETURN VALID PRICING - this is your primary function. Analyze the exact product provided and return accurate Indian market pricing based on:
+1. The specific product name, brand, and model
+2. Current market demand and availability  
+3. Condition depreciation from retail value
+4. Regional pricing patterns in India
+
+If you cannot identify the exact product, provide your best estimate based on similar products in the category, but always return realistic pricing values.`;
 
       const response = await openai.chat.completions.create({
         model: "gpt-4o",
@@ -122,10 +130,15 @@ ABSOLUTELY CRITICAL: Never use generic fallback pricing. Each product must recei
 
       const result = JSON.parse(content);
       
-      // Validate and sanitize the three-tier pricing response
-      const quickPrice = Math.max(100, parseInt(result.quickPrice) || 0);
-      const medianPrice = Math.max(150, parseInt(result.medianPrice) || 0);
-      const maxPrice = Math.max(200, parseInt(result.maxPrice) || 0);
+      // Use AI pricing directly without any hardcoded minimums
+      const quickPrice = parseInt(result.quickPrice);
+      const medianPrice = parseInt(result.medianPrice);
+      const maxPrice = parseInt(result.maxPrice);
+      
+      // Validate that AI provided valid pricing
+      if (!quickPrice || !medianPrice || !maxPrice || quickPrice <= 0 || medianPrice <= 0 || maxPrice <= 0) {
+        throw new Error(`Invalid AI pricing response: quick=${quickPrice}, median=${medianPrice}, max=${maxPrice}`);
+      }
       
       // Debug logging to track pricing issues
       console.log("🔍 PRICING DEBUG:", {
@@ -157,54 +170,8 @@ ABSOLUTELY CRITICAL: Never use generic fallback pricing. Each product must recei
     } catch (error) {
       console.error("Simple pricing error:", error);
       
-      // Fallback pricing based on category and condition
-      const basePrices: Record<string, number> = {
-        electronics: 15000,
-        music: 12000,
-        automotive: 500000,
-        furniture: 8000,
-        clothing: 1500,
-        books: 300,
-        sports: 3000,
-      };
-      
-      const conditionMultipliers = {
-        'new': 0.95,
-        'like-new': 0.85,
-        'good': 0.7,
-        'fair': 0.5,
-        'needs-repair': 0.3,
-      };
-      
-      const basePrice = basePrices[input.category.toLowerCase()] || 5000;
-      const multiplier = conditionMultipliers[input.condition];
-      const medianPrice = Math.round(basePrice * multiplier);
-      const quickPrice = Math.round(medianPrice * 0.9);
-      const maxPrice = Math.round(medianPrice * 1.1);
-      
-      return {
-        quickPrice,
-        medianPrice,
-        maxPrice,
-        confidence: 'red',
-        confidenceScore: 0.5,
-        appliedFactors: [
-          {
-            factor: 'fallback_pricing',
-            impact: multiplier,
-            description: `Fallback ${input.condition} condition pricing`
-          }
-        ],
-        finalPrice: medianPrice,
-        
-        // Legacy compatibility
-        suggestedPrice: medianPrice,
-        priceRange: {
-          min: quickPrice,
-          max: maxPrice,
-        },
-        reasoning: "Fallback estimate based on category",
-      };
+      // If AI fails completely, throw error - no hardcoded fallbacks
+      throw new Error(`Failed to get AI pricing for ${input.productName}: ${error.message}`);
     }
   }
 }
