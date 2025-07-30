@@ -38,11 +38,15 @@ export interface PricingResult {
 export class SimplePricingService {
   async suggestPrice(input: SimplePricingInput): Promise<PricingResult> {
     try {
-      const prompt = `You are FlipBot, an expert Indian marketplace pricing analyst.
-      
-Analyze this product and suggest three-tier pricing strategy:
+      const prompt = `You are FlipBot, an expert Indian marketplace pricing analyst with deep knowledge of product valuations.
 
-PRODUCT DETAILS:
+CRITICAL: You must analyze each product INDIVIDUALLY and provide DISTINCT pricing based on:
+1. EXACT product identification (brand/model/specifications)
+2. Current Indian marketplace demand and availability  
+3. Condition-specific depreciation rates
+4. Category-specific market dynamics
+
+PRODUCT TO ANALYZE:
 - Name: ${input.productName}
 - Category: ${input.category}  
 - Condition: ${input.condition}
@@ -50,41 +54,50 @@ PRODUCT DETAILS:
 - Model: ${input.model || 'Unknown'}
 - Additional Info: ${input.additionalInfo || 'None'}
 
-PRICING ANALYSIS:
-1. Identify exact model and specifications from the details provided
-2. Apply Indian market knowledge from your training data
-3. Factor in brand premium, condition depreciation, and market demand
-4. Calculate three strategic price points:
-   - quickPrice: Fast sale price (aggressive, 10% below median)
-   - medianPrice: Fair market value (recommended, balanced pricing)
-   - maxPrice: Optimistic but realistic (10% above median)
+MANDATORY PRICING DIFFERENTIATION:
+📱 ELECTRONICS: Base prices vary dramatically by specs/age
+- Latest iPhone/MacBook: ₹40,000-₹1,50,000
+- Mid-range phones/laptops: ₹15,000-₹60,000  
+- Older electronics: ₹5,000-₹25,000
 
-RETURN JSON FORMAT:
+🎸 MUSICAL INSTRUMENTS: Brand/model critical
+- Professional guitars (Yamaha/Taylor): ₹15,000-₹80,000
+- Entry-level guitars: ₹3,000-₹12,000
+- Keyboards/drums: ₹8,000-₹50,000
+
+🚗 AUTOMOTIVE: Massive price variations
+- Cars: ₹1,50,000-₹25,00,000 (model/year dependent)
+- Bikes: ₹30,000-₹3,00,000 (engine/brand dependent)
+
+CONDITION IMPACT (apply to base market value):
+- New: 90-95% of current retail
+- Like-new: 75-85% of current retail
+- Good: 60-75% of current retail  
+- Fair: 40-55% of current retail
+- Needs-repair: 25-40% of current retail
+
+REQUIRED OUTPUT - Three strategic price points:
+- quickPrice: Aggressive pricing (8-12% below median) for 1-3 day sale
+- medianPrice: Current fair market value for 7-day sale
+- maxPrice: Optimistic but realistic (8-12% above median) for patient sellers
+
+STRICT JSON FORMAT:
 {
-  "quickPrice": 16000,
-  "medianPrice": 18000,
-  "maxPrice": 20000,
+  "quickPrice": 42000,
+  "medianPrice": 47000, 
+  "maxPrice": 52000,
   "confidence": "green",
   "confidenceScore": 0.85,
   "appliedFactors": [
     {
-      "factor": "brand_premium",
-      "impact": 1.1,
-      "description": "Yamaha brand adds 10% premium for guitars"
+      "factor": "product_identification", 
+      "impact": 1.0,
+      "description": "iPhone 13 128GB - premium Apple device with strong resale value"
     }
-  ],
-  "finalPrice": 18000
+  ]
 }
 
-CONFIDENCE LEVELS:
-- green: High confidence (clear model identification, good market data)
-- amber: Medium confidence (some uncertainty in specs or market position)
-- red: Low confidence (unclear model or limited market knowledge)
-
-EXAMPLES:
-- iPhone 13 128GB Good → Quick: ₹42,000, Median: ₹47,000, Max: ₹52,000
-- Yamaha FG800 Good → Quick: ₹16,000, Median: ₹18,000, Max: ₹20,000
-- Honda City 2018 → Quick: ₹7,50,000, Median: ₹8,25,000, Max: ₹9,00,000`;
+ABSOLUTELY CRITICAL: Never use generic fallback pricing. Each product must receive individualized market analysis.`;
 
       const response = await openai.chat.completions.create({
         model: "gpt-4o",
@@ -110,9 +123,19 @@ EXAMPLES:
       const result = JSON.parse(content);
       
       // Validate and sanitize the three-tier pricing response
-      const quickPrice = Math.max(100, parseInt(result.quickPrice) || 4000);
-      const medianPrice = Math.max(150, parseInt(result.medianPrice) || 5000);
-      const maxPrice = Math.max(200, parseInt(result.maxPrice) || 6000);
+      const quickPrice = Math.max(100, parseInt(result.quickPrice) || 0);
+      const medianPrice = Math.max(150, parseInt(result.medianPrice) || 0);
+      const maxPrice = Math.max(200, parseInt(result.maxPrice) || 0);
+      
+      // Debug logging to track pricing issues
+      console.log("🔍 PRICING DEBUG:", {
+        productName: input.productName,
+        category: input.category,
+        brand: input.brand,
+        model: input.model,
+        aiResponse: result,
+        finalPrices: { quickPrice, medianPrice, maxPrice }
+      });
       
       return {
         quickPrice,
