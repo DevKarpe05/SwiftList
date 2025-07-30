@@ -26,6 +26,22 @@ export const PRICING_CATEGORIES: Record<string, CategoryConfig> = {
     confidenceThreshold: 0.8,
     attributes: [
       {
+        field: "brand",
+        label: "Brand",
+        type: "select",
+        required: true,
+        priceImpact: "critical",
+        options: ["Maruti Suzuki", "Hyundai", "Tata", "Mahindra", "Honda", "Toyota", "Ford", "Volkswagen", "Skoda", "BMW", "Mercedes", "Audi", "Other"],
+      },
+      {
+        field: "model",
+        label: "Model",
+        type: "text",
+        required: true,
+        priceImpact: "critical",
+        placeholder: "e.g., Swift, City, Creta, Nexon",
+      },
+      {
         field: "year",
         label: "Manufacturing Year",
         type: "select",
@@ -46,8 +62,16 @@ export const PRICING_CATEGORIES: Record<string, CategoryConfig> = {
         label: "Fuel Type",
         type: "select",
         required: true,
-        priceImpact: "moderate",
+        priceImpact: "critical",
         options: ["Petrol", "Diesel", "CNG", "Electric", "Hybrid"],
+      },
+      {
+        field: "engineSize",
+        label: "Engine Size",
+        type: "select",
+        required: false,
+        priceImpact: "moderate",
+        options: ["800cc-1000cc", "1000cc-1200cc", "1200cc-1500cc", "1500cc-2000cc", "Above 2000cc"],
       },
       {
         field: "variant",
@@ -57,14 +81,6 @@ export const PRICING_CATEGORIES: Record<string, CategoryConfig> = {
         priceImpact: "moderate",
         placeholder: "e.g., VXi, ZXi, Base, Top Model",
       },
-      {
-        field: "serviceHistory",
-        label: "Service Record",
-        type: "select",
-        required: false,
-        priceImpact: "minor",
-        options: ["Complete service record", "Partial service record", "No service record", "Self-maintained"],
-      },
     ],
   },
 
@@ -72,6 +88,22 @@ export const PRICING_CATEGORIES: Record<string, CategoryConfig> = {
     name: "Smartphones",
     confidenceThreshold: 0.85,
     attributes: [
+      {
+        field: "brand",
+        label: "Brand",
+        type: "select",
+        required: true,
+        priceImpact: "critical",
+        options: ["Apple", "Samsung", "OnePlus", "Xiaomi", "Oppo", "Vivo", "Google", "Nothing", "Realme", "Other"],
+      },
+      {
+        field: "model",
+        label: "Model",
+        type: "text",
+        required: true,
+        priceImpact: "critical",
+        placeholder: "e.g., iPhone 14 Pro, Galaxy S23, OnePlus 11",
+      },
       {
         field: "storage",
         label: "Storage Capacity",
@@ -97,20 +129,20 @@ export const PRICING_CATEGORIES: Record<string, CategoryConfig> = {
         options: Array.from({ length: 8 }, (_, i) => (2025 - i).toString()),
       },
       {
+        field: "batteryHealth",
+        label: "Battery Health",
+        type: "select",
+        required: false,
+        priceImpact: "moderate",
+        options: ["90-100%", "80-89%", "70-79%", "60-69%", "Below 60%", "Unknown"],
+      },
+      {
         field: "warrantyLeft",
         label: "Warranty Status",
         type: "select",
         required: false,
         priceImpact: "moderate",
         options: ["Under warranty", "Warranty expired", "Extended warranty", "Don't know"],
-      },
-      {
-        field: "originalInvoice",
-        label: "Original Purchase Invoice",
-        type: "select",
-        required: false,
-        priceImpact: "minor",
-        options: ["Available", "Not available"],
       },
     ],
   },
@@ -120,12 +152,27 @@ export const PRICING_CATEGORIES: Record<string, CategoryConfig> = {
     confidenceThreshold: 0.8,
     attributes: [
       {
-        field: "processor",
-        label: "Processor",
-        type: "text",
+        field: "brand",
+        label: "Brand",
+        type: "select",
         required: true,
         priceImpact: "critical",
-        placeholder: "e.g., Intel i5 11th Gen, AMD Ryzen 5",
+        options: ["Apple", "Dell", "HP", "Lenovo", "Asus", "Acer", "MSI", "Razer", "Microsoft", "Other"],
+      },
+      {
+        field: "processor",
+        label: "Processor",
+        type: "select",
+        required: true,
+        priceImpact: "critical",
+        options: [
+          "Apple M1", "Apple M1 Pro", "Apple M1 Max", "Apple M2", "Apple M2 Pro", "Apple M2 Max", "Apple M3",
+          "Intel i3 11th Gen", "Intel i3 12th Gen", "Intel i3 13th Gen",
+          "Intel i5 11th Gen", "Intel i5 12th Gen", "Intel i5 13th Gen",
+          "Intel i7 11th Gen", "Intel i7 12th Gen", "Intel i7 13th Gen",
+          "Intel i9 11th Gen", "Intel i9 12th Gen", "Intel i9 13th Gen",
+          "AMD Ryzen 3", "AMD Ryzen 5", "AMD Ryzen 7", "AMD Ryzen 9"
+        ],
       },
       {
         field: "ram",
@@ -137,11 +184,11 @@ export const PRICING_CATEGORIES: Record<string, CategoryConfig> = {
       },
       {
         field: "storage",
-        label: "Storage",
-        type: "text",
+        label: "Storage Type & Size",
+        type: "select",
         required: true,
         priceImpact: "critical",
-        placeholder: "e.g., 512GB SSD, 1TB HDD",
+        options: ["256GB SSD", "512GB SSD", "1TB SSD", "2TB SSD", "256GB HDD", "512GB HDD", "1TB HDD", "2TB HDD"],
       },
       {
         field: "purchaseYear",
@@ -154,10 +201,18 @@ export const PRICING_CATEGORIES: Record<string, CategoryConfig> = {
       {
         field: "graphics",
         label: "Graphics Card",
-        type: "text",
+        type: "select",
         required: false,
         priceImpact: "moderate",
-        placeholder: "e.g., Integrated, GTX 1650, RTX 3060",
+        options: ["Integrated", "GTX 1650", "GTX 1660", "RTX 3050", "RTX 3060", "RTX 3070", "RTX 3080", "RTX 4060", "RTX 4070", "RTX 4080", "Apple Integrated"],
+      },
+      {
+        field: "condition",
+        label: "Physical Condition",
+        type: "select",
+        required: false,
+        priceImpact: "moderate",
+        options: ["Excellent - Like new", "Good - Minor wear", "Fair - Visible wear", "Poor - Significant damage"],
       },
     ],
   },
@@ -238,11 +293,54 @@ export const PRICING_CATEGORIES: Record<string, CategoryConfig> = {
 export const PRICE_MULTIPLIERS = {
   // Year depreciation (per year old)
   yearDepreciation: {
-    cars: 0.12, // 12% per year
-    smartphones: 0.25, // 25% per year
-    laptops: 0.18, // 18% per year
-    bikes: 0.15, // 15% per year
-    electronics: 0.20, // 20% per year
+    cars: 0.10, // 10% per year
+    smartphones: 0.20, // 20% per year
+    laptops: 0.15, // 15% per year
+    bikes: 0.12, // 12% per year
+    electronics: 0.18, // 18% per year
+  },
+
+  // Brand multipliers
+  brandMultipliers: {
+    laptops: {
+      "Apple": 1.4,
+      "Dell": 1.1,
+      "HP": 1.0,
+      "Lenovo": 1.05,
+      "Asus": 1.1,
+      "Acer": 0.9,
+      "MSI": 1.2,
+      "Razer": 1.3,
+      "Microsoft": 1.2,
+      "Other": 0.8,
+    },
+    smartphones: {
+      "Apple": 1.3,
+      "Samsung": 1.1,
+      "OnePlus": 1.05,
+      "Xiaomi": 0.9,
+      "Oppo": 0.85,
+      "Vivo": 0.85,
+      "Google": 1.1,
+      "Nothing": 0.95,
+      "Realme": 0.8,
+      "Other": 0.7,
+    },
+    cars: {
+      "BMW": 1.5,
+      "Mercedes": 1.6,
+      "Audi": 1.4,
+      "Toyota": 1.2,
+      "Honda": 1.15,
+      "Hyundai": 1.05,
+      "Maruti Suzuki": 1.0,
+      "Tata": 0.9,
+      "Mahindra": 0.95,
+      "Ford": 0.9,
+      "Volkswagen": 1.1,
+      "Skoda": 1.05,
+      "Other": 0.8,
+    },
   },
   
   // Mileage impact (for vehicles)

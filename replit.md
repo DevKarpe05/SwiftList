@@ -158,8 +158,18 @@ Preferred communication style: Simple, everyday language.
 ### Key Features Implemented
 - **Image Upload & Analysis**: Drag-and-drop interface with real-time AI processing
 - **AI Copy Generation**: Multiple title suggestions, optimized descriptions, competitive pricing
+- **Smart Hybrid Pricing**: Category-specific attribute collection with brand/spec-based pricing
 - **Listing Management**: Full CRUD operations with status tracking
 - **OLX Cross-Posting**: Automated headless browser posting with retry mechanisms
 - **Queue Management**: Background job processing with Redis/BullMQ integration
 - **User Dashboard**: Stats overview, listing performance tracking, and retry functionality
 - **Verification System**: AI confidence scoring with FlipBot verification badges
+
+### Smart Pricing System (January 30, 2025)
+- ✓ Category-specific attribute collection (brand, model, specs)
+- ✓ Brand premium multipliers (Apple 1.4x, BMW 1.5x, etc.)
+- ✓ Tech-specific pricing (RAM, storage, processor impact)
+- ✓ Realistic depreciation rates (15% laptops, 10% cars)
+- ✓ Minimum price protection (₹500 absolute minimum)
+- ✓ Dynamic user input forms based on product category
+- ✓ Real-time price recalculation with factor breakdown
