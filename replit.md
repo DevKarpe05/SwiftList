@@ -189,5 +189,13 @@ Preferred communication style: Simple, everyday language.
 - ✓ Limited brand premium (max 15% instead of 40%+)
 - ✓ Fixed confidence scoring to prevent UI fluctuations
 - ✓ Conservative condition adjustments (good: 10%, fair: 15% reduction)
-- ✓ Higher minimum price floor (₹1,000) for realistic valuations
+- ✓ Removed minimum price floor for lower ticket items support
 - ✓ Maximum total price reduction: ~22% even for 5-year-old items
+
+### Three-Tier Pricing Strategies (January 30, 2025)
+- ✓ Quick Sale strategy: 8% below median for 1-2 day sales
+- ✓ Balanced strategy: median price for ~7 day sales (recommended)
+- ✓ Max Cash strategy: 8% above median for 2-3 week sales
+- ✓ Added database schema for pricingStrategy, medianPrice, quickPrice, maxPrice
+- ✓ Created PriceStrategySelector React component with radio buttons
+- ✓ Confidence-based color coding (green/amber/red) for price reliability

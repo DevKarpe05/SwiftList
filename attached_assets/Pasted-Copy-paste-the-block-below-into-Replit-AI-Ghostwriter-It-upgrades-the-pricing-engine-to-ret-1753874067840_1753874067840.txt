@@ -1,0 +1,162 @@
+Copy + paste the block below into **Replit AI (Ghostwriter)**.
+It upgrades the pricing engine to return **three strategy prices (Quick / Balanced / Max)** and adds a radio‑button selector in the listing form.
+After generation you’ll run `prisma migrate dev`, rebuild, and the new flow will appear.
+
+---
+
+````
+🎯  FLIPBOT – “Quick / Balanced / Max Cash” PRICING STRATEGIES
+==============================================================
+
+Objectives
+----------
+1. PricingService returns 3 numbers:
+   • quickPrice  (≈ -8 % vs median)   – sells in 1‑2 days
+   • balancedPrice (median)          – sells in ~7 days
+   • maxPrice    (≈ +8 %)            – may take 2‑3 weeks
+   When comp range exists (amber) use lowHighRange for quick/max instead of ±8 %.
+
+2. Update PriceSuggestion type:
+
+```ts
+interface PriceSuggestion {
+  medianPrice: number;      // renamed from suggestedPrice
+  quickPrice: number;
+  maxPrice: number;
+  confidence: 'green'|'amber'|'red';
+  depPrice: number;
+  compPrice: number|null;
+  compCount: number;
+}
+````
+
+3. Prisma schema: add
+
+```prisma
+pricingStrategy String?   // 'quick'|'balanced'|'max'
+```
+
+4. New React component `<PriceStrategySelector>` with radio buttons:
+
+   * Quick  (₹quickPrice)   – text “Fast sale”
+   * Balanced (default) (₹median)
+   * Max Cash (₹maxPrice)   – text “May wait longer”
+     On change → sets `priceFinal` & `pricingStrategy`.
+
+5. Listing create endpoint:
+
+   * Accepts `{ pricingStrategy, priceFinal }`
+   * Sets priceOverride = (priceFinal !== medianPrice)
+
+## Implementation Steps
+
+A. **PricingService modifications**
+
+apps/api/src/ai/pricing.service.ts
+
+```
+const pctShift = 0.08; // 8%
+const median    = suggestedPrice; // from previous logic
+
+let quick = Math.round(median * (1 - pctShift));
+let max   = Math.round(median * (1 + pctShift));
+
+if (confidence === 'amber' && lowHighRange) {
+  quick = lowHighRange[0];
+  max   = lowHighRange[1];
+}
+
+return {
+  medianPrice: median,
+  quickPrice: quick,
+  maxPrice: max,
+  confidence,
+  depPrice,
+  compPrice,
+  compCount,
+};
+```
+
+B. **/price-suggest route**
+
+Return the extended JSON.
+
+C. **Prisma migration**
+
+`prisma/migrations/*_add_pricing_strategy`
+
+```prisma
+ALTER TABLE "Listing"
+  ADD COLUMN "pricingStrategy" TEXT,
+  ADD COLUMN "medianPrice"     DOUBLE PRECISION,
+  ADD COLUMN "quickPrice"      DOUBLE PRECISION,
+  ADD COLUMN "maxPrice"        DOUBLE PRECISION;
+```
+
+D. **Frontend**
+
+1. `components/PriceStrategySelector.tsx`
+
+```tsx
+export function PriceStrategySelector({ suggestion, onSelect }) {
+  const [strategy, setStrategy] = useState<'quick'|'balanced'|'max'>('balanced');
+  const handle = s => { setStrategy(s); onSelect(s); };
+
+  return (
+    <RadioGroup value={strategy} onValueChange={handle}>
+      <RadioGroupItem value="quick" />
+      <Label>Quick · ₹{suggestion.quickPrice}</Label>
+      <RadioGroupItem value="balanced" />
+      <Label>Balanced · ₹{suggestion.medianPrice}</Label>
+      <RadioGroupItem value="max" />
+      <Label>Max Cash · ₹{suggestion.maxPrice}</Label>
+    </RadioGroup>
+  );
+}
+```
+
+2. Modify NewListingForm:
+
+   * call `/api/price-suggest` → store suggestion
+   * render `<PriceStrategySelector>`
+   * store `pricingStrategy` + selected price in form state
+   * POST to `/api/listings` with those fields
+
+E. **Override logic**
+
+In create‑listing controller:
+
+```
+priceOverride = (body.priceFinal !== suggestion.medianPrice);
+overrideDelta = body.priceFinal - suggestion.medianPrice;
+```
+
+F. **Update dashboard tooltip**
+
+Show pricingStrategy icon (⚡ quick, ⚖️ balanced, 💰 max).
+
+## Deliverables
+
+• `pricing.service.ts` updated
+• `/price-suggest` route modified
+• Prisma migration file
+• `PriceStrategySelector.tsx` component
+• NewListingForm patched
+• README section “Pricing strategies”
+
+Return list of created/modified files and TODO markers (e.g., styling tweaks).
+
+```
+
+---
+
+### After code generation
+
+1. `pnpm i` (if new deps)  
+2. `prisma migrate dev` (apply migration)  
+3. `pnpm dev` + `pnpm worker`  
+4. Create a listing → you should see radio buttons with three price options.  
+
+Choose one, publish, and confirm `pricingStrategy` & `priceFinal` saved in DB and shown on the dashboard.
+::contentReference[oaicite:0]{index=0}
+```

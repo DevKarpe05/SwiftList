@@ -9,9 +9,10 @@ export interface StablePricingInput {
 }
 
 export interface StablePricingResult {
-  finalPrice: number;
-  priceRange: { min: number; max: number };
-  confidence: number;
+  medianPrice: number;      // renamed from finalPrice
+  quickPrice: number;       // ≈ -8% vs median - sells in 1-2 days
+  maxPrice: number;         // ≈ +8% vs median - may take 2-3 weeks
+  confidence: 'green' | 'amber' | 'red';
   appliedFactors: Array<{
     factor: string;
     impact: number;
@@ -87,19 +88,34 @@ export class StablePricingService {
       }
     }
     
-    // Ensure minimum price and round - higher minimum for realistic values
-    const finalPrice = Math.max(1000, Math.round(adjustedPrice));
+    // Round the final price - no minimum floor for lower ticket items
+    const finalPrice = Math.round(adjustedPrice);
     
-    console.log(`Stable Pricing - Base: ₹${input.basePrice} -> Adjusted: ₹${Math.round(adjustedPrice)} -> Final: ₹${finalPrice}`);
+    // Calculate three pricing strategies
+    const medianPrice = finalPrice;
+    const pctShift = 0.08; // 8% shift for quick/max strategies
+    
+    const quickPrice = Math.round(medianPrice * (1 - pctShift));  // Fast sale
+    const maxPrice = Math.round(medianPrice * (1 + pctShift));    // May wait longer
+    
+    // Determine confidence based on applied factors
+    let confidence: 'green' | 'amber' | 'red' = 'green';
+    if (appliedFactors.length > 2) {
+      confidence = 'amber';
+    }
+    if (appliedFactors.some(f => f.impact < 0.8)) {
+      confidence = 'red';
+    }
+    
+    console.log(`Stable Pricing - Base: ₹${input.basePrice} -> Median: ₹${medianPrice}`);
+    console.log(`Strategy Prices - Quick: ₹${quickPrice}, Balanced: ₹${medianPrice}, Max: ₹${maxPrice}`);
     console.log(`Applied factors:`, appliedFactors.map(f => `${f.factor}: ${(f.impact * 100).toFixed(1)}%`));
     
     return {
-      finalPrice,
-      priceRange: {
-        min: Math.round(finalPrice * 0.9),
-        max: Math.round(finalPrice * 1.1),
-      },
-      confidence: 0.8, // Fixed confidence to avoid fluctuations
+      medianPrice,
+      quickPrice,
+      maxPrice,
+      confidence,
       appliedFactors,
     };
   }

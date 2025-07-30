@@ -51,6 +51,10 @@ export const listings = pgTable("listings", {
   quikrStatus: varchar("quikr_status", { length: 20 }).default("pending"),
   olxUrl: varchar("olx_url"),
   quikrUrl: varchar("quikr_url"),
+  pricingStrategy: varchar("pricing_strategy", { length: 20 }), // 'quick'|'balanced'|'max'
+  medianPrice: decimal("median_price", { precision: 10, scale: 2 }),
+  quickPrice: decimal("quick_price", { precision: 10, scale: 2 }),
+  maxPrice: decimal("max_price", { precision: 10, scale: 2 }),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
