@@ -8,7 +8,7 @@ const openai = new OpenAI({
 });
 
 const aiAnalysisSchema = z.object({
-  titleOptions: z.array(z.string()).min(3).max(4),
+  titleOptions: z.array(z.string()).min(1).max(4),
   description: z.string().max(400),
   price: z.number().positive(),
   category: z.string(),
@@ -52,21 +52,25 @@ CRITICAL: SMART PRICING ANALYSIS
    - Needs-repair: 30-40% of retail
 
 LISTING REQUIREMENTS:
-- Titles: Brand + model + key spec + condition (max 55 chars)
+- Generate exactly 3-4 title variations (MANDATORY):
+  * Title 1: Brand + model + condition (e.g., "Yamaha FG800 Good Condition")
+  * Title 2: Brand + model + key feature (e.g., "Yamaha FG800 Acoustic Guitar")  
+  * Title 3: Brand + category + condition (e.g., "Yamaha Guitar Good Condition")
+  * Title 4: Generic + brand + specs (e.g., "Acoustic Guitar Yamaha FG800")
 - Description: Product details, condition, features, usage (max 400 chars)
 - Price: Realistic market value in INR (integer, no decimals)
 - Category: electronics, music, automotive, etc.
 - Confidence: How certain you are about product identification (0-1)
 
 EXAMPLES:
-- Guitar image → "Yamaha FG800 Acoustic Guitar Good Condition" → ₹18,000-22,000
-- iPhone image → "iPhone 13 128GB Blue Excellent Condition" → ₹45,000-52,000
-- Laptop image → "HP Pavilion i5 8GB RAM 512GB SSD Good" → ₹35,000-42,000
+- Guitar → ["Yamaha FG800 Good Condition", "Yamaha FG800 Acoustic Guitar", "Yamaha Guitar Good Condition", "Acoustic Guitar Yamaha FG800"] → ₹18,000-22,000
+- iPhone → ["iPhone 13 128GB Blue", "iPhone 13 Excellent Condition", "Apple iPhone 13 128GB", "Smartphone iPhone 13 Blue"] → ₹45,000-52,000
 
 Current condition: ${condition}
 ${titleHint ? `Title hint: ${titleHint}` : ''}
 
-Return JSON: {titleOptions: string[], description: string, price: number, category: string, confidence: number}
+CRITICAL: Must return exactly this JSON format:
+{"titleOptions": ["title1", "title2", "title3", "title4"], "description": "text", "price": 20000, "category": "music", "confidence": 0.8}
 `;
 
       const response = await openai.chat.completions.create({
@@ -104,10 +108,22 @@ Return JSON: {titleOptions: string[], description: string, price: number, catego
       const parsed = JSON.parse(content);
       const validated = aiAnalysisSchema.parse(parsed);
 
-      // Ensure at least 3 distinct title options
+      // Ensure at least 3 distinct title options - pad if needed
       const uniqueTitles = Array.from(new Set(validated.titleOptions));
-      if (uniqueTitles.length < 3) {
-        throw new Error("Insufficient unique title suggestions");
+      while (uniqueTitles.length < 3) {
+        const baseTitle = uniqueTitles[0] || "Product Listing";
+        const variations = [
+          `${baseTitle} - Good Deal`,
+          `${baseTitle} - Must Sell`,
+          `Used ${baseTitle}`,
+          `${baseTitle} For Sale`
+        ];
+        for (const variation of variations) {
+          if (!uniqueTitles.includes(variation) && uniqueTitles.length < 4) {
+            uniqueTitles.push(variation);
+          }
+        }
+        break; // Prevent infinite loop
       }
 
       // Validate description length
