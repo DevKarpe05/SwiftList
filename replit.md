@@ -182,3 +182,11 @@ Preferred communication style: Simple, everyday language.
 - ✓ Confidence scoring based on sample size and variance
 - ✓ Fallback to manual calculations when market data insufficient
 - ✓ Integration with existing SmartPricingService as primary method
+
+### Stable Pricing System (January 30, 2025)
+- ✓ Replaced aggressive SmartPricing with StablePricingService
+- ✓ Conservative depreciation (max 3% per year, 80% minimum retention)
+- ✓ Limited brand premium (max 15% instead of 40%+)
+- ✓ Fixed confidence scoring to prevent UI fluctuations
+- ✓ Minimal adjustment factors to avoid price tanking
+- ✓ Higher minimum price floor (₹500) for realistic valuations

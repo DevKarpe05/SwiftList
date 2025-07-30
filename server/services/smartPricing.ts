@@ -60,12 +60,12 @@ export class SmartPricingService {
 
     // Try to get market pricing first
     const marketPricing = await this.getMarketBasedPricing(input, categoryConfig);
-    if (marketPricing && marketPricing.confidence > 0.7) {
+    if (marketPricing && marketPricing.confidence > 0.5) { // Lower threshold
       return marketPricing;
     }
 
-    // Fallback to manual calculation if market data is insufficient
-    return this.calculatePrecisePrice(input, categoryConfig);
+    // Fallback to stable manual calculation
+    return this.calculateStablePrice(input, categoryConfig);
   }
 
   private findMissingCriticalAttributes(
@@ -158,6 +158,75 @@ export class SmartPricingService {
       console.error('Market pricing failed:', error);
       return null;
     }
+  }
+
+  private calculateStablePrice(
+    input: SmartPricingInput,
+    config: CategoryConfig
+  ): SmartPricingResult {
+    const userAttrs = input.userAttributes || {};
+    let adjustedPrice = input.basePrice;
+    const appliedFactors: Array<{ factor: string; impact: number; description: string }> = [];
+    
+    console.log(`Stable Pricing - Starting with base price: ₹${input.basePrice}`);
+    
+    // Apply brand premium (lighter impact)
+    if (userAttrs.brand) {
+      const brandMultiplier = PRICE_MULTIPLIERS.brandPremiums[userAttrs.brand as string] || 1.0;
+      const limitedBrandMultiplier = Math.min(1.2, brandMultiplier); // Cap brand premium at 20%
+      
+      adjustedPrice *= limitedBrandMultiplier;
+      appliedFactors.push({
+        factor: 'brand',
+        impact: limitedBrandMultiplier,
+        description: `${userAttrs.brand} brand premium`,
+      });
+    }
+    
+    // Apply condition factor
+    const conditionMultiplier = PRICE_MULTIPLIERS.conditionImpact[input.condition];
+    adjustedPrice *= conditionMultiplier;
+    appliedFactors.push({
+      factor: 'condition',
+      impact: conditionMultiplier,
+      description: `${input.condition} condition`,
+    });
+    
+    // Conservative age depreciation (if any)
+    if (userAttrs.year || userAttrs.purchaseYear) {
+      const year = parseInt(userAttrs.year as string || userAttrs.purchaseYear as string);
+      const currentYear = new Date().getFullYear();
+      const yearsOld = Math.max(0, currentYear - year);
+      
+      // Very conservative depreciation - maximum 5% per year
+      const maxDepreciation = yearsOld * 0.05; // 5% per year
+      const yearMultiplier = Math.max(0.7, 1 - maxDepreciation); // Minimum 70% retention
+      
+      adjustedPrice *= yearMultiplier;
+      appliedFactors.push({
+        factor: 'age',
+        impact: yearMultiplier,
+        description: `${yearsOld} years old`,
+      });
+      
+      console.log(`Stable Pricing - Age adjustment: ${yearsOld} years, multiplier: ${yearMultiplier}`);
+    }
+    
+    const finalPrice = Math.max(1000, Math.round(adjustedPrice)); // Higher minimum
+    
+    console.log(`Stable Pricing - Final: ₹${finalPrice} (from base ₹${input.basePrice})`);
+    
+    return {
+      finalPrice,
+      priceRange: {
+        min: Math.round(finalPrice * 0.9),
+        max: Math.round(finalPrice * 1.1),
+      },
+      confidence: Math.min(0.85, input.aiConfidence + 0.15),
+      missingCriticalAttributes: [],
+      appliedFactors,
+      needsUserInput: false,
+    };
   }
 
   private calculatePrecisePrice(

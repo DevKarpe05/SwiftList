@@ -105,28 +105,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Smart pricing endpoint
+  // Smart pricing endpoint - now using stable pricing
   app.post('/api/smart-pricing', isAuthenticated, async (req: any, res) => {
     try {
-      const { SmartPricingService } = await import('./services/smartPricing');
+      const { StablePricingService } = await import('./services/stablePricing');
       
       const pricingInput = {
         category: req.body.category || '',
         basePrice: parseFloat(req.body.basePrice) || 0,
         condition: req.body.condition || 'good',
-        aiConfidence: parseFloat(req.body.aiConfidence) || 0,
         userAttributes: req.body.userAttributes || {},
-        extraInfo: req.body.extraInfo || '',
       };
 
-      const pricingService = new SmartPricingService();
-      const result = await pricingService.calculatePrice(pricingInput);
+      const pricingService = new StablePricingService();
+      const result = pricingService.calculatePrice(pricingInput);
       
-      res.json(result);
+      // Add missing fields for compatibility
+      const response = {
+        ...result,
+        missingCriticalAttributes: [],
+        needsUserInput: false,
+      };
+      
+      res.json(response);
     } catch (error) {
-      console.error("Smart pricing error:", error);
+      console.error("Stable pricing error:", error);
       res.status(500).json({ 
-        message: error instanceof Error ? error.message : "Failed to calculate smart pricing" 
+        message: error instanceof Error ? error.message : "Failed to calculate pricing" 
       });
     }
   });

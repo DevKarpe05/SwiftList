@@ -89,33 +89,83 @@ export class MarketPricingService {
       const encodedQuery = encodeURIComponent(query);
       const url = `https://www.olx.in/items/q-${encodedQuery}`;
       
+      console.log(`Searching OLX: ${url}`);
+      
       const response = await axios.get(url, {
-        headers: { 'User-Agent': this.userAgent },
-        timeout: 10000
+        headers: { 
+          'User-Agent': this.userAgent,
+          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+          'Accept-Language': 'en-US,en;q=0.5',
+          'Accept-Encoding': 'gzip, deflate, br',
+          'Connection': 'keep-alive',
+          'Upgrade-Insecure-Requests': '1'
+        },
+        timeout: 15000
       });
       
       const $ = cheerio.load(response.data);
       const prices: MarketPrice[] = [];
       
-      // OLX listing selectors (these may need updating based on OLX's current structure)
-      $('[data-testid="listing-card"]').each((_, element) => {
-        const $item = $(element);
-        const priceText = $item.find('[data-testid="ad-price"]').text().trim();
-        const title = $item.find('[data-testid="listing-title"]').text().trim();
-        const link = $item.find('a').attr('href');
-        
-        const price = this.extractPrice(priceText);
-        if (price > 0 && title) {
-          prices.push({
-            price,
-            title,
-            url: link ? `https://www.olx.in${link}` : '',
-            platform: 'olx'
-          });
-        }
-      });
+      // Try multiple OLX selectors
+      const selectors = [
+        '[data-testid="listing-card"]',
+        '.EIR5N', // OLX card class
+        '._2gr8d', // Alternative card class
+        '.nap0ym', // Another possible selector
+        '[data-aut-id="itemBox"]' // Data attribute selector
+      ];
       
-      return prices.slice(0, 10); // Limit to 10 results per platform
+      for (const selector of selectors) {
+        $(selector).each((_, element) => {
+          const $item = $(element);
+          
+          // Try multiple price selectors
+          const priceSelectors = [
+            '[data-testid="ad-price"]',
+            '._89yzn',
+            '.notranslate',
+            '.rui-2Pidb',
+            '[data-aut-id="itemPrice"]'
+          ];
+          
+          let priceText = '';
+          for (const priceSelector of priceSelectors) {
+            priceText = $item.find(priceSelector).first().text().trim();
+            if (priceText) break;
+          }
+          
+          // Try multiple title selectors
+          const titleSelectors = [
+            '[data-testid="listing-title"]',
+            'h2 a',
+            '._2tW1I',
+            '[data-aut-id="itemTitle"]'
+          ];
+          
+          let title = '';
+          for (const titleSelector of titleSelectors) {
+            title = $item.find(titleSelector).first().text().trim();
+            if (title) break;
+          }
+          
+          const link = $item.find('a').first().attr('href');
+          
+          const price = this.extractPrice(priceText);
+          if (price > 0 && title && title.length > 5) {
+            prices.push({
+              price,
+              title,
+              url: link ? (link.startsWith('http') ? link : `https://www.olx.in${link}`) : '',
+              platform: 'olx'
+            });
+          }
+        });
+        
+        if (prices.length > 0) break; // Stop if we found results with this selector
+      }
+      
+      console.log(`OLX found ${prices.length} listings`);
+      return prices.slice(0, 10);
     } catch (error) {
       console.error('OLX search error:', error);
       return [];

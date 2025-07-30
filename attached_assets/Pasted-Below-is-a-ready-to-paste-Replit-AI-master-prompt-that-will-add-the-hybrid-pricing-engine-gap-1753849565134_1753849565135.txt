@@ -1,0 +1,184 @@
+Below is a **ready‑to‑paste Replit AI “master prompt”** that will add the hybrid pricing engine, gap‑analysis logic, and the adaptive UI (green / amber / red) you described.
+
+> **Just copy everything inside the code‑block** into Ghostwriter.
+> After generation, follow the small TODO notes to plug in selectors or tweak styles.
+
+````
+💰  FLIPBOT HYBRID PRICING IMPLEMENTATION
+========================================
+
+Context
+-------
+FlipBot already has:
+• prisma models Listing / ListingPost
+• PricingService with a basic depreciation calc
+• Comparable scraper that returns medianCompPrice + compCount
+
+Goal
+----
+1. Compute BOTH prices (depPrice + compPrice) for every listing.
+2. Classify confidence (green / amber / red) via gap test:
+   - deltaPct = |dep - comp| / max(dep, comp)
+   - green  <= 0.10  and compCount >= 5
+   - amber  <= 0.25
+   - red    >  0.25  OR compCount < 5
+3. Return enriched PriceSuggestion object from backend.
+4. Frontend renders:
+   - Green  → single auto‑filled price.
+   - Amber  → range slider (low = min, high = max).
+   - Red    → dual display + manual input.
+5. Store seller override delta to DB.
+6. Schedule daily cron to send price‑nudge for red listings unsold > 3 days. (Console.log stub is fine.)
+
+Part A – Backend (NestJS)
+-------------------------
+
+1. **Update types**
+
+apps/api/src/ai/types.ts
+```ts
+export interface PriceSuggestion {
+  depPrice: number;
+  compPrice: number | null;
+  compCount: number;
+  confidence: 'green' | 'amber' | 'red';
+  suggestedPrice: number;          // what we show by default
+  lowHighRange?: [number, number]; // for amber
+}
+````
+
+2. **Modify PricingService**
+
+apps/api/src/ai/pricing.service.ts
+
+```ts
+async suggestPrice(args): Promise<PriceSuggestion> {
+  const depPrice   = this.depreciationCalc(...);
+  const { median, count } = await this.compService.getMedianPrice(...);
+  const compPrice  = count ? median : null;
+
+  const deltaPct   = compPrice ? Math.abs(depPrice-compPrice)/Math.max(depPrice, compPrice) : 1;
+  let confidence:'green'|'amber'|'red' = 'green';
+  if (count < 5 || deltaPct > 0.25) confidence = 'red';
+  else if (deltaPct > 0.10)         confidence = 'amber';
+
+  const suggestedPrice = confidence === 'green'
+      ? Math.round((depPrice + compPrice!) / 2)
+      : confidence === 'amber'
+      ? Math.min(depPrice, compPrice!)   // pick low end
+      : Math.round(depPrice);            // fallback
+
+  const lowHighRange =
+      confidence === 'amber'
+        ? [Math.min(depPrice, compPrice!), Math.max(depPrice, compPrice!)]
+        : undefined;
+
+  return { depPrice, compPrice, compCount: count, confidence, suggestedPrice, lowHighRange };
+}
+```
+
+3. **Record seller override**
+
+Prisma migration – add fields:
+
+```prisma
+priceSuggested Float
+priceFinal     Float?
+priceOverride  Boolean @default(false)
+overrideDelta  Float?
+```
+
+Update POST /listings and PATCH /listings/\:id to set `priceFinal`, `priceOverride`, `overrideDelta`.
+
+4. **Cron nudge worker (stub)**
+
+apps/worker/nudge.js (BullMQ repeatable every 24h):
+
+```
+select listings where confidence='red' AND status!='sold' AND insertedAt > 3 days
+console.log(`[Nudge] Listing ${id} needs price review`)
+```
+
+## Part B – Frontend (Next.js)
+
+1. **Component <PriceSuggestionCard>**
+
+apps/web/components/PriceSuggestionCard.tsx
+
+```tsx
+export function PriceSuggestionCard({ suggestion, onChange }) {
+  if (suggestion.confidence === 'green')
+     return <Input defaultValue={suggestion.suggestedPrice} onBlur={onChange}/>;
+
+  if (suggestion.confidence === 'amber')
+     return (
+      <>
+        <p>Market range:</p>
+        <Slider
+          min={suggestion.lowHighRange[0]}
+          max={suggestion.lowHighRange[1]}
+          step={1000}
+          defaultValue={suggestion.suggestedPrice}
+          onValueCommit={([v]) => onChange(v)}
+        />
+      </>
+     );
+
+  // red
+  return (
+    <>
+      <Alert variant="warning">
+        <p>Market data uncertain.</p>
+        <p>Depreciation => ₹{suggestion.depPrice}</p>
+        {suggestion.compPrice && <p>Comps median => ₹{suggestion.compPrice}</p>}
+      </Alert>
+      <Input placeholder="Enter your price" type="number" onBlur={onChange}/>
+    </>
+  );
+}
+```
+
+2. **Integrate into listing form**
+
+`NewListingForm.tsx`:
+
+* After image upload, call `/api/price-suggest` → receive `PriceSuggestion`.
+* Render `<PriceSuggestionCard suggestion={data} onChange={setPriceFinal} />`
+
+3. **Dashboard badge for red listings**
+
+If listing.confidence === 'red', show ⚠️ icon next to price.
+
+## Part C – Unit tests
+
+* `/tests/pricing.spec.ts` – ensure confidence rules return green/amber/red on sample data.
+
+## Return
+
+• 3 new/modified backend files
+• React PriceSuggestionCard component
+• Prisma migration snippet
+• README update: “Pricing engine uses depreciation + comps, shows range when unsure.”
+
+Output only summary of created files and TODO markers like “// TODO paste real selectors”.
+
+```
+
+---
+
+### What you do while Ghostwriter works
+
+1. **Make a backup commit** (in case generation overwrites files).  
+2. **Collect sample comp data** for one category (e.g., car) so you can unit‑test the new service.  
+3. **Prepare to run `prisma migrate dev`** once the migration file is generated.
+
+After Ghostwriter finishes:
+
+1. Fill any `// TODO` selectors or missing imports.  
+2. `pnpm i && prisma migrate dev`  
+3. `pnpm test` → ensure pricing spec passes.  
+4. Spin up FlipBot, create listing, observe green / amber / red UI.
+
+Now FlipBot prices confidently — or gracefully asks the user— without committing fraud.
+::contentReference[oaicite:0]{index=0}
+```
