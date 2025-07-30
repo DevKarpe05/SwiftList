@@ -96,6 +96,18 @@ REQUIRED OUTPUT - Three strategic price points:
 - medianPrice: Current fair market value for 7-day sale
 - maxPrice: Optimistic but realistic (8-12% above median) for patient sellers
 
+CONFIDENCE SCORING RULES:
+- "green" (0.8-1.0): Clear product identification, exact model/brand known, strong market data available
+- "amber" (0.5-0.79): Some product details unclear, approximate model match, moderate market knowledge  
+- "red" (0.1-0.49): Vague product identification, generic category pricing, limited market confidence
+
+CONFIDENCE EXAMPLES:
+- "iPhone 13 Pro 256GB" = GREEN (0.9) - exact model, strong Apple resale data
+- "Yamaha acoustic guitar" = AMBER (0.7) - brand known, model unclear
+- "Generic smartphone" = RED (0.3) - no brand/model details, category estimate only
+
+ALWAYS PROVIDE HIGH CONFIDENCE when you can identify the specific product clearly from the input data!
+
 STRICT JSON FORMAT:
 {
   "quickPrice": 42000,
@@ -169,8 +181,8 @@ If you cannot identify the exact product, provide your best estimate based on si
         quickPrice,
         medianPrice,
         maxPrice,
-        confidence: result.confidence || 'amber',
-        confidenceScore: Math.min(1, Math.max(0, parseFloat(result.confidenceScore) || 0.7)),
+        confidence: result.confidence || 'green',
+        confidenceScore: Math.min(1, Math.max(0, parseFloat(result.confidenceScore) || 0.85)),
         appliedFactors: result.appliedFactors || [],
         finalPrice: medianPrice, // Use median as default final price
         
