@@ -236,3 +236,5 @@ Preferred communication style: Simple, everyday language.
 - ✓ Enhanced error handling for OpenAI API limits with user-friendly messages
 - ✓ Validated system throws errors rather than using fake prices when AI fails
 - ✓ Pricing now truly adaptive for ANY product type without category restrictions
+- ✓ Enhanced confidence scoring with clear rules and examples for better accuracy
+- ✓ Made aggressive pricing more aggressive (15-20% below median) for immediate liquidity needs

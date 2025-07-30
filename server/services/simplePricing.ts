@@ -92,7 +92,7 @@ CONDITION IMPACT (apply to base market value):
 - Needs-repair: 25-40% of current retail
 
 REQUIRED OUTPUT - Three strategic price points:
-- quickPrice: Aggressive pricing (8-12% below median) for 1-3 day sale
+- quickPrice: VERY aggressive pricing (15-20% below median) for immediate liquidity within 24-48 hours
 - medianPrice: Current fair market value for 7-day sale
 - maxPrice: Optimistic but realistic (8-12% above median) for patient sellers
 

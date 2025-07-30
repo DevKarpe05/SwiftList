@@ -202,7 +202,7 @@ export default function SmartPricingForm({
                     <span className="text-sm font-medium text-slate-900">Quick Sale</span>
                     <span className="font-bold text-green-600">₹{pricingResult.quickPrice?.toLocaleString()}</span>
                   </div>
-                  <p className="text-xs text-slate-500">Sells fast (1-3 days) - aggressive pricing</p>
+                  <p className="text-xs text-slate-500">Immediate liquidity (24-48 hours) - very aggressive</p>
                 </div>
                 <Button
                   size="sm"
@@ -211,7 +211,7 @@ export default function SmartPricingForm({
                     onPriceUpdate(pricingResult.quickPrice || 0, pricingResult.confidenceScore || 0.7);
                     toast({
                       title: "Quick Sale pricing selected!",
-                      description: `Price updated to ₹${pricingResult.quickPrice?.toLocaleString()} for fast sale`,
+                      description: `Price updated to ₹${pricingResult.quickPrice?.toLocaleString()} for immediate liquidity`,
                     });
                   }}
                   className="ml-3 text-xs"
