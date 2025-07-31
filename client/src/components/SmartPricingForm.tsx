@@ -71,6 +71,75 @@ export default function SmartPricingForm({
   const [pricingResult, setPricingResult] = useState<SmartPricingResult | null>(null);
   const { toast } = useToast();
 
+  // Category-specific prompts for additional details
+  const getCategoryPrompts = (category: string): { placeholder: string; examples: string[] } => {
+    const categoryLower = category.toLowerCase();
+    
+    if (categoryLower.includes('phone') || categoryLower.includes('mobile') || categoryLower.includes('smartphone')) {
+      return {
+        placeholder: "Storage, RAM, condition details, accessories included...",
+        examples: ["128GB storage", "6GB RAM", "Original box included", "Minor scratches on back", "Charger included"]
+      };
+    }
+    
+    if (categoryLower.includes('car') || categoryLower.includes('vehicle') || categoryLower.includes('auto')) {
+      return {
+        placeholder: "Year, mileage, fuel type, ownership, accident history...",
+        examples: ["2019 model", "45,000 km driven", "Petrol", "First owner", "No accidents", "Service records available"]
+      };
+    }
+    
+    if (categoryLower.includes('bike') || categoryLower.includes('motorcycle') || categoryLower.includes('scooter')) {
+      return {
+        placeholder: "Year, mileage, engine CC, ownership, condition...",
+        examples: ["2020 model", "15,000 km", "150CC engine", "Second owner", "Well maintained"]
+      };
+    }
+    
+    if (categoryLower.includes('laptop') || categoryLower.includes('computer') || categoryLower.includes('macbook')) {
+      return {
+        placeholder: "RAM, storage, processor, graphics, warranty, condition...",
+        examples: ["16GB RAM", "512GB SSD", "Intel i7", "Gaming graphics", "2 years warranty left", "Excellent condition"]
+      };
+    }
+    
+    if (categoryLower.includes('watch') || categoryLower.includes('smartwatch')) {
+      return {
+        placeholder: "Strap material, water resistance, warranty, condition...",
+        examples: ["Leather strap", "Water resistant", "6 months warranty", "Minor wear on strap"]
+      };
+    }
+    
+    if (categoryLower.includes('camera') || categoryLower.includes('photography')) {
+      return {
+        placeholder: "Lens included, shutter count, accessories, warranty...",
+        examples: ["Kit lens included", "Low shutter count", "Camera bag included", "1 year warranty"]
+      };
+    }
+    
+    if (categoryLower.includes('furniture') || categoryLower.includes('sofa') || categoryLower.includes('table')) {
+      return {
+        placeholder: "Dimensions, material, age, condition, delivery...",
+        examples: ["Solid wood", "3 years old", "Minor scratches", "Buyer pickup required"]
+      };
+    }
+    
+    if (categoryLower.includes('book') || categoryLower.includes('textbook')) {
+      return {
+        placeholder: "Edition, condition, markings, subject, publication year...",
+        examples: ["Latest edition", "Minimal highlighting", "Engineering textbook", "Published 2023"]
+      };
+    }
+    
+    // Default for general items
+    return {
+      placeholder: "Condition, age, accessories, warranty, special features...",
+      examples: ["Excellent condition", "2 years old", "All accessories included", "Original packaging"]
+    };
+  };
+
+  const categoryPrompts = getCategoryPrompts(category);
+
   // Simple pricing calculation
   const pricingMutation = useMutation({
     mutationFn: async (data: any) => {
@@ -198,7 +267,7 @@ export default function SmartPricingForm({
           </div>
         </div>
 
-        {/* Auto-populated Extra info */}
+        {/* Category-adaptive Extra info */}
         <div>
           <Label htmlFor="extraInfo" className="flex items-center gap-2">
             Additional Details
@@ -206,14 +275,35 @@ export default function SmartPricingForm({
           </Label>
           <Textarea
             id="extraInfo"
-            placeholder="Add specific details to refine pricing (e.g., warranty, condition notes, accessories)..."
+            placeholder={categoryPrompts.placeholder}
             value={extraInfo}
             className={detectedSpecs ? "border-blue-300 bg-blue-50" : ""}
+            rows={3}
             onChange={(e) => setExtraInfo(e.target.value)}
           />
-          <p className="text-xs text-slate-500 mt-1">
-            Only add details if you want to refine pricing - the initial AI analysis is already quite accurate
-          </p>
+          
+          {/* Category-specific suggestions */}
+          <div className="mt-2">
+            <div className="text-xs text-slate-500 mb-2">💡 Helpful for {category} pricing:</div>
+            <div className="flex flex-wrap gap-1">
+              {categoryPrompts.examples.slice(0, 4).map((example, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  onClick={() => {
+                    const currentInfo = extraInfo.trim();
+                    const newInfo = currentInfo 
+                      ? `${currentInfo}, ${example.toLowerCase()}`
+                      : example;
+                    setExtraInfo(newInfo);
+                  }}
+                  className="text-xs px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded border text-slate-600 hover:text-slate-800 transition-colors"
+                >
+                  + {example}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
         {/* Pricing Results */}
