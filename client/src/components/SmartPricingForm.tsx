@@ -422,27 +422,66 @@ export default function SmartPricingForm({
     }
   }, [detectedBrand, detectedModel, detectedSpecs]);
 
-  // Only recalculate pricing when user provides meaningful additional information
+  // Recalculate pricing when user provides meaningful additional information or changes condition/specs
   useEffect(() => {
-    // Don't auto-trigger pricing - only when user actually adds brand/model/extra info
     const hasUserInput = (userAttributes.brand && String(userAttributes.brand).length > 2) || 
                          (userAttributes.model && String(userAttributes.model).length > 2) || 
-                         (extraInfo && extraInfo.length > 10);
+                         (extraInfo && extraInfo.length > 10) ||
+                         selectedCondition ||
+                         selectedStorage ||
+                         selectedRAM ||
+                         selectedYear ||
+                         selectedMileage ||
+                         Object.keys(specifications).length > 0;
     
     if (category && basePrice > 0 && hasUserInput) {
+      // Build comprehensive additional info with all user inputs
+      const additionalInfoParts = [];
+      
+      if (extraInfo) additionalInfoParts.push(extraInfo);
+      
+      // Add structured selections
+      if (selectedCondition) additionalInfoParts.push(`Condition: ${selectedCondition}`);
+      if (selectedStorage) additionalInfoParts.push(`Storage: ${selectedStorage}`);
+      if (selectedRAM) additionalInfoParts.push(`RAM: ${selectedRAM}`);
+      if (selectedYear) additionalInfoParts.push(`Year: ${selectedYear}`);
+      if (selectedMileage) additionalInfoParts.push(`Mileage: ${selectedMileage}`);
+      
+      // Add custom specifications
+      Object.entries(specifications).forEach(([key, value]) => {
+        if (value) additionalInfoParts.push(`${key}: ${value}`);
+      });
+      
+      const fullAdditionalInfo = additionalInfoParts.length > 0 
+        ? additionalInfoParts.join(', ')
+        : `Brand: ${userAttributes.brand}, Model: ${userAttributes.model}`;
+      
       const pricingData = {
-        productName: `${category} item`,
+        productName: `${userAttributes.brand || category} ${userAttributes.model || 'item'}`,
         category,
-        condition,
+        condition: selectedCondition || condition,
         brand: userAttributes.brand || '',
         model: userAttributes.model || '',
-        additionalInfo: extraInfo || `Brand: ${userAttributes.brand}, Model: ${userAttributes.model}`,
+        additionalInfo: fullAdditionalInfo,
       };
       
-      console.log('🔍 User added details, recalculating pricing with:', pricingData);
+      console.log('💰 Recalculating pricing with updated details:', pricingData);
       pricingMutation.mutate(pricingData);
     }
-  }, [userAttributes.brand, userAttributes.model, extraInfo]); // Only watch user inputs, not basePrice
+  }, [
+    userAttributes.brand, 
+    userAttributes.model, 
+    extraInfo, 
+    selectedCondition, 
+    selectedStorage, 
+    selectedRAM, 
+    selectedYear, 
+    selectedMileage, 
+    specifications,
+    category,
+    basePrice,
+    condition
+  ]);
 
   const handleAttributeChange = (field: string, value: string | number) => {
     setUserAttributes(prev => ({
