@@ -1,0 +1,210 @@
+Perfect. Let’s lock in **OLX end-to-end**: bulletproof posting, session reliability, error clarity, and human fallback for CAPTCHAs. We'll do this in tightly scoped increments so you can implement/test as we go.
+
+---
+
+## 1. Priority mini-sprints (order to execute)
+
+1. **Session health & persistence**
+2. **CAPTCHA detection + manual solve fallback**
+3. **Robust error classification & retry policy tuning**
+4. **Human-like throttling / anti-detection**
+5. **Visibility / UX (status, failure reasons, “relogin” flow)**
+6. **Deploy-ready secrets handling (base64 cookie secret, alerts)**
+
+---
+
+## 2. Detailed breakdown with implementation actions
+
+### Sprint 1: Session health & persistence
+
+**Goal:** Never silently fail because the OLX session expired; detect and recover or prompt.
+
+**Tasks:**
+
+* Load cookies from secret if provided (`OLX_STORAGE_B64`) into `/tmp/olx.json` before Playwright context.
+* Add a **health-check helper** used before every post job:
+
+  ```ts
+  async function isOlxLoggedIn(page: Page): Promise<boolean> {
+    await page.goto('https://www.olx.in/', { waitUntil: 'domcontentloaded' });
+    // Example: check for a user-profile element that only appears when logged in
+    return await page.locator('css=selector-of-logged-in-indicator').count() > 0;
+  }
+  ```
+* If health check fails, mark listing post failure as `auth_expired`, surface to user: “OLX session expired; please re-authenticate.”
+* Expose an endpoint or UI flow: “Refresh OLX login” that runs `pnpm save:olx` and updates the stored session.
+
+**Replit prompt snippet:**
+
+```
+Enhance OLX bot with session health check and cookie secret handling:
+
+1. In olxBot.ts, before creating context, if process.env.OLX_STORAGE_B64 exists write it to /tmp/olx.json and use that as storageState.
+2. Add helper isOlxLoggedIn(page) that navigates to OLX homepage and returns true only if a logged-in indicator exists (selector to be added as TODO).
+3. Before attempting to post, run the health check; if it fails, update prisma.listingPost with status='failed', failureReason='auth_expired', and return.
+4. Add logic for a relogin trigger: backend route /auth/olx/refresh that runs the saveCookies flow (or directs user to run it) and replaces the stored secret.
+Return summary of file changes and TODO selectors.
+```
+
+---
+
+### Sprint 2: CAPTCHA detection + manual solve
+
+**Goal:** If OLX surfaces a CAPTCHA or human challenge, don’t fail silently—pause, surface to operator, then resume.
+
+**Tasks:**
+
+* Detect CAPTCHA by identifying known DOM patterns (e.g., presence of `<div>` with text like “verify you’re human” or unexpected form).
+* In bot flow, if CAPTCHA is detected:
+
+  * Save job state, set `ListingPost.status='pending_human'` with `failureReason='captcha'`.
+  * Launch Playwright in **headed** or **paused** mode (`page.pause()` or `headful`) so you (or the user) can solve it manually.
+  * After manual solve, resume posting automatically.
+* Timeout if no human interaction after configurable window (e.g., 3 minutes) and mark as failed with `captcha_timeout`.
+
+**Replit prompt snippet:**
+
+```
+Add CAPTCHA detection and human fallback to olxBot.ts:
+
+1. After navigating to the posting page, implement detection logic for CAPTCHA or anti-bot challenges (placeholder TODO selectors/text patterns).
+2. If detected, update listingPost to status='pending_human' with failureReason='captcha'.
+3. Launch the page in headed mode with page.pause() so a human can solve the challenge. After resume, continue the normal form fill/post flow.
+4. If no resume within 3 minutes, mark as failed with reason 'captcha_timeout'.
+5. Ensure retry logic doesn’t auto-repeat CAPTCHA state; only requeue after human cleared.
+Return summary of new logic and points needing manual selector tuning.
+```
+
+---
+
+### Sprint 3: Error classification & retry policy
+
+**Goal:** Make failure reasons granular and actionable; tune retries.
+
+**Tasks:**
+
+* Define failure categories: `auth_expired`, `captcha`, `selector_failed`, `network_error`, `posting_rejected`, `timeout`.
+* Extend Prisma schema or fields: add `failureCode`/`failureReason` (truncate for UI).
+* Update worker configuration:
+
+  * Retry with exponential backoff + jitter: e.g., attempts: 3, backoff delays 60s±10%, 120s±10%, 240s±10%.
+  * Only retry for transient errors (network, timeout); do **not** auto-retry for `auth_expired` or permanent form structure mismatches—surface those immediately.
+* Logging: structured logs (include jobId, platform, attempt, failureCode).
+
+**Replit prompt snippet:**
+
+```
+Refactor OLX bot error handling:
+
+1. Introduce granular failure codes (auth_expired, captcha, selector_failed, network_error, posting_rejected, timeout).
+2. Update prisma.listingPost updates to include failureCode and truncated failureReason.
+3. Adjust BullMQ worker options to use exponential backoff with jitter and only retry on transient errors.
+4. Implement a utility classifyError(err) that maps thrown errors to failureCode.
+5. Ensure dashboard displays both status and tooltip with failureCode + readable message.
+Return a list of updated files and new failure categories.
+```
+
+---
+
+### Sprint 4: Human-like pacing / anti-detection
+
+**Goal:** Reduce risk of rate-limits or blocks by making automation less bot-like.
+
+**Tasks:**
+
+* Add random small delays between form interactions (typing, clicking):
+
+  ```ts
+  await page.fill(selector, value);
+  await page.waitForTimeout(200 + Math.random() * 300); // human pause
+  ```
+* Use `page.keyboard.type(..., {delay: randomBetween(50,150)})` for text inputs.
+* Throttle per-account concurrency: track active jobs per OLX credentials; limit to 1–2 simultaneous.
+* Optionally rotate user-agent slightly and cache consistent per session.
+
+**Prompt snippet:**
+
+```
+Improve olxBot to mimic human interaction:
+
+1. Replace direct .fill() with keyboard typing with random delay for title/description fields.
+2. After each major action (fill, upload, click), insert a small random wait (150-400ms).
+3. Implement per-account concurrency guard: do not allow more than 2 active OLX jobs per credentials simultaneously.
+4. Add slight variation to User-Agent header if not already; keep it consistent per session.
+Return what was added and any config knobs.
+```
+
+---
+
+### Sprint 5: UX / visibility / relogin flow
+
+**Goal:** User understands what’s broken and can fix without digging.
+
+**Tasks:**
+
+* Dashboard: show statuses: `pending`, `posted`, `failed`, `pending_human`, `auth_expired`.
+* For `auth_expired`, show a “Refresh OLX Login” button that triggers the cookie-save flow.
+* For `pending_human`, show a “Solve CAPTCHA” prompt with a link to open the live session (could be a protected admin view that pops the paused Playwright window).
+* Display attempt count, last failureCode, and a “Retry” button if allowed.
+
+**Prompt snippet:**
+
+```
+Update frontend to reflect new OLX status states:
+
+1. Extend ListingRow to handle status badges: pending_human (yellow), auth_expired (red with action), selector_failed, etc.
+2. Add button for auth_expired: triggers /auth/olx/refresh endpoint.
+3. For pending_human, show instructions: "Solve the challenge in the paused session; then the system will resume."
+4. Show attempt count and failureCode tooltip.
+Return updated component files and UX copy suggestions.
+```
+
+---
+
+### Sprint 6: Deployment & secret hygiene
+
+**Goal:** Make it safe to run the bot always-on.
+
+**Tasks:**
+
+* Move `storage/olx.json` into `OLX_STORAGE_B64` secret; load as described earlier.
+* Health-check cron: periodic (daily) silent verify of session; if broken, flag user with “OLX login expired” message.
+* Alerting: send you (via log or webhook) if >3 listings in 1h fail with `auth_expired` or CAPTCHAs.
+* Persist logs to external (Sentry/Logtail) for triage.
+
+**Prompt snippet:**
+
+```
+Finalize OLX deployment readiness:
+
+1. Add secret-based cookie loading and remove any raw file dependency.  
+2. Implement a daily session health-check job per OLX account; if login invalid, update user record and send an alert.
+3. Wire logging to external service (console stub if none) for failure spikes: if more than 3 olx failures of type auth_expired or captcha in 60 minutes, log high-severity alert.
+4. Update README with steps: setting OLX_STORAGE_B64, refreshing login, interpreting new statuses.
+Return diff summary.
+```
+
+---
+
+## 3. Immediate next 2-hour actionable plan
+
+1. **Implement Sprint 1 & 2 together:** session health check + CAPTCHA detection with manual fallback.
+2. **Test:** expire the session manually and trigger a CAPTCHA to validate UI/status flows.
+3. **Wire visibility:** expose those states in the dashboard so you can see “auth\_expired” / “pending\_human.”
+4. **Then iterate Sprint 3:** error classification & tuned retry behavior.
+
+---
+
+## 4. Metrics / signals to watch while testing
+
+* % of posts failing due to `auth_expired` (should drop after health check + relogin flow)
+* Time spent in `pending_human` (goal: minimize manual solves over time)
+* Retry success rate on transient errors
+* Session lifetime before forced reauth
+* User intervention rate (how often sellers need to refresh login or solve CAPTCHA)
+
+---
+
+## Next question for you before implementation:
+
+Do you want to **pair on Sprint 1+2 now** with me giving you live copy-paste edits (e.g., I can output the exact code diff you drop into Replit), or do you want to kick off by feeding one of the above prompts to Replit and iterate from its output?
