@@ -210,6 +210,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Generate copy endpoint
+  app.post('/api/generate-copy', isAuthenticated, async (req: any, res) => {
+    try {
+      const { productName, category, condition, additionalInfo, image_url } = req.body;
+      
+      const { CopyService } = await import('./services/openai');
+      const copyService = new CopyService();
+      
+      // Use existing generateCopy method structure
+      const result = await copyService.generateCopy(
+        productName || '',
+        image_url || '',
+        condition || 'good',
+        []  // No additional images for this endpoint
+      );
+
+      res.json({
+        titles: result.titleOptions || [`${productName} for Sale`],
+        description: result.description || `Quality ${productName} in ${condition} condition.`
+      });
+    } catch (error) {
+      console.error("Generate copy error:", error);
+      res.status(500).json({ 
+        message: error instanceof Error ? error.message : "Failed to generate copy" 
+      });
+    }
+  });
+
   // Adaptive pricing endpoint - fully LLM-driven
   app.post('/api/smart-pricing', isAuthenticated, async (req: any, res) => {
     try {
