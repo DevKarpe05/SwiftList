@@ -154,11 +154,29 @@ export default function SmartPricingForm({
 
   const categoryPrompts = getCategoryPrompts(category);
 
-  // Get category-specific options
-  const getCategoryOptions = (category: string) => {
+  // Get category-specific options based on detected product info
+  const getCategoryOptions = (category: string, detectedBrand?: string, detectedSpecs?: string) => {
     const categoryLower = category.toLowerCase();
+    const brandLower = (detectedBrand || '').toLowerCase();
+    const specsLower = (detectedSpecs || '').toLowerCase();
     
-    if (categoryLower.includes('phone') || categoryLower.includes('mobile') || categoryLower.includes('smartphone')) {
+    // Enhanced detection using AI-provided information
+    const isPhone = categoryLower.includes('phone') || categoryLower.includes('mobile') || categoryLower.includes('smartphone') ||
+                    brandLower.includes('iphone') || brandLower.includes('samsung') || brandLower.includes('oneplus') ||
+                    specsLower.includes('android') || specsLower.includes('ios');
+    
+    const isLaptop = categoryLower.includes('laptop') || categoryLower.includes('computer') || categoryLower.includes('macbook') ||
+                     brandLower.includes('dell') || brandLower.includes('hp') || brandLower.includes('lenovo') ||
+                     brandLower.includes('macbook') || specsLower.includes('windows') || specsLower.includes('processor');
+    
+    const isCar = categoryLower.includes('car') || categoryLower.includes('vehicle') || categoryLower.includes('auto') ||
+                  brandLower.includes('toyota') || brandLower.includes('honda') || brandLower.includes('maruti') ||
+                  brandLower.includes('hyundai') || specsLower.includes('petrol') || specsLower.includes('diesel');
+    
+    const isBike = categoryLower.includes('bike') || categoryLower.includes('motorcycle') || categoryLower.includes('scooter') ||
+                   brandLower.includes('yamaha') || brandLower.includes('bajaj') || brandLower.includes('royal enfield');
+                   
+    if (isPhone) {
       return {
         conditions: ['Excellent', 'Very Good', 'Good', 'Fair'],
         storage: ['64GB', '128GB', '256GB', '512GB', '1TB'],
@@ -176,7 +194,7 @@ export default function SmartPricingForm({
       };
     }
     
-    if (categoryLower.includes('laptop') || categoryLower.includes('computer') || categoryLower.includes('macbook')) {
+    if (isLaptop) {
       return {
         conditions: ['Excellent', 'Very Good', 'Good', 'Fair'],
         storage: ['256GB SSD', '512GB SSD', '1TB SSD', '2TB SSD'],
@@ -195,7 +213,7 @@ export default function SmartPricingForm({
       };
     }
     
-    if (categoryLower.includes('car') || categoryLower.includes('vehicle') || categoryLower.includes('auto')) {
+    if (isCar) {
       return {
         conditions: ['Excellent', 'Very Good', 'Good', 'Fair'],
         years: ['2024', '2023', '2022', '2021', '2020', '2019', '2018', '2017'],
@@ -214,13 +232,11 @@ export default function SmartPricingForm({
       };
     }
     
-    // Default for general items - include common tech specs
+    // Default for non-tech items - no storage/RAM unless it's clearly a tech product
     return {
       conditions: ['Excellent', 'Very Good', 'Good', 'Fair'],
-      storage: ['32GB', '64GB', '128GB', '256GB', '512GB', '1TB', '2TB'],
-      ram: ['2GB', '4GB', '6GB', '8GB', '12GB', '16GB', '32GB'],
-      showStorage: true,
-      showRAM: true,
+      showStorage: false,
+      showRAM: false,
       showYear: false,
       showMileage: false,
       specifications: [
@@ -232,7 +248,7 @@ export default function SmartPricingForm({
     };
   };
 
-  const categoryOptions = getCategoryOptions(category);
+  const categoryOptions = getCategoryOptions(category, detectedBrand, detectedSpecs);
 
   // Auto-update description based on selected details
   const updateDescriptionFromDetails = () => {

@@ -454,7 +454,7 @@ export default function ImageAutoListing() {
                 className="mt-4"
                 detectedBrand={classificationResult.brand}
                 detectedModel={classificationResult.model}
-                detectedSpecs={classificationResult.specifications || ''}
+                detectedSpecs={''}  // Remove specifications property for now
               />
 
               {/* Action Buttons */}
