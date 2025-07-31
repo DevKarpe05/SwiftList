@@ -246,3 +246,12 @@ Preferred communication style: Simple, everyday language.
 - ✓ Modified OpenAI service to analyze multiple images for more accurate product identification
 - ✓ Added database schema support for storing additional image URLs
 - ✓ Enhanced user experience with "Clear All" and "Add More" image management buttons
+
+### Comparables-Only Pricing System (January 30, 2025)
+- ✓ Completely removed depreciation algorithm per user feedback on watch pricing accuracy
+- ✓ Implemented pure comparables-based pricing using current marketplace data
+- ✓ Enhanced AI prompt to focus exclusively on current OLX/Quikr listing prices
+- ✓ Eliminated all hardcoded price ranges and depreciation formulas
+- ✓ System now researches exact model pricing from actual marketplace listings
+- ✓ Added regional pricing consideration and demand-based adjustments
+- ✓ Improved confidence scoring to reflect pricing accuracy from marketplace data

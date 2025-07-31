@@ -44,29 +44,31 @@ ANALYSIS REQUIREMENTS:
    - Assess visible condition indicators and age markers
    - Determine product category precisely
 
-2. REALISTIC INDIAN MARKET PRICING:
-   - Use your training data knowledge of current Indian marketplace values
-   - Consider brand premium and model-specific factors:
-     * Apple/iPhone: Premium pricing ₹25,000-80,000+
-     * Samsung flagship: ₹15,000-50,000
-     * Yamaha guitars: ₹12,000-45,000
-     * Smartphones: ₹8,000-80,000 (spec-dependent)
-     * Laptops: ₹25,000-1,50,000 (processor/brand-dependent)
-     * Cars: ₹2,00,000-25,00,000 (model/year-dependent)
-     * Bikes: ₹50,000-5,00,000 (engine/brand-dependent)
+2. PURE COMPARABLES-BASED PRICING (NO DEPRECIATION):
+   - Base pricing EXCLUSIVELY on what similar items are currently selling for on OLX/Quikr
+   - For watches: Check exact model listings on Indian marketplaces
+   - For electronics: Look at current resale prices, not retail prices
+   - For vehicles: Use actual marketplace data, not book values
+   - For fashion/luxury: Focus on current demand and comparable listings
    
-3. CONDITION-BASED ADJUSTMENTS:
-   - New: 90-95% of current market value
-   - Like-new: 80-85% of current market value  
-   - Good: 65-75% of current market value
-   - Fair: 45-60% of current market value
-   - Needs-repair: 30-40% of current market value
+3. MARKETPLACE COMPETITIVE ANALYSIS:
+   - Research what the EXACT same model is listed for right now
+   - Consider current supply/demand dynamics
+   - Factor in location-based pricing variations (metros vs tier-2 cities)
+   - Account for seasonal demand patterns
+   
+4. CONDITION-BASED MARKET POSITIONING:
+   - New: Price at higher end of current market range
+   - Like-new: Price at median of current market range
+   - Good: Price at lower-median of current market range
+   - Fair: Price at lower end of current market range
+   - Needs-repair: Price below current market floor
 
-4. LISTING CONTENT:
+5. LISTING CONTENT:
    - Generate exactly 3-4 catchy title variations ≤ 55 chars each
    - Write one compelling description ≤ 400 chars in friendly English
    - Include category classification
-   - Provide confidence score (0-1) for product identification
+   - Provide confidence score (0-1) for product identification and pricing accuracy
 
 OUTPUT FORMAT (JSON only):
 {
@@ -77,16 +79,24 @@ OUTPUT FORMAT (JSON only):
   "confidence": 0.85
 }
 
+PRICING METHODOLOGY:
+1. Identify the EXACT product model, variant, and specifications
+2. Research current OLX/Quikr listings for the same model
+3. Price based on what similar condition items are ACTUALLY selling for
+4. Ignore original retail price - focus only on current resale market
+5. Consider regional pricing variations and current demand
+
 EXAMPLES:
-- Yamaha Guitar → ["Yamaha FG800 Good Condition", "Yamaha FG800 Acoustic Guitar", "Guitar Yamaha Good Condition", "Acoustic Guitar Yamaha FG800"], ₹18,000-22,000
-- iPhone → ["iPhone 13 128GB Excellent", "iPhone 13 Blue 128GB", "Smartphone iPhone 13", "Apple iPhone 13 Premium"], ₹45,000-52,000
+- Casio G-Shock DW-5600E → Check current OLX prices for same model, typically ₹2,500-4,500 depending on condition
+- Apple Watch Series 7 45mm → Current marketplace prices ₹25,000-35,000 based on condition and storage
+- Yamaha FG800 → Current resale prices ₹8,000-15,000 based on actual listings
 
 ${additionalImageUrls.length > 0 ? 
   `ADDITIONAL IMAGES: You have ${additionalImageUrls.length} additional images showing different angles/details of the same product. Use these for more accurate identification and condition assessment.` : 
   ''
 }
 
-Analyze the image${additionalImageUrls.length > 0 ? 's' : ''} and provide realistic pricing for the Indian resale market.`;
+Analyze the image${additionalImageUrls.length > 0 ? 's' : ''} and provide pricing based EXCLUSIVELY on current Indian marketplace comparables. Do NOT use depreciation formulas - only use what similar items are selling for RIGHT NOW.`;
 
       const response = await openai.chat.completions.create({
         model: "gpt-4o",
