@@ -70,6 +70,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Test scraping endpoint (public for demonstration)
+  app.get("/api/test-scraping", async (req, res) => {
+    try {
+      const { marketplaceScraper } = await import('./services/marketplaceScraper.js');
+      const product = req.query.product as string || 'casio watch';
+      
+      console.log(`🧪 Testing robust scraping for: ${product}`);
+      const listings = await marketplaceScraper.scrapeAllMarketplaces(product, 'mumbai');
+      
+      res.json({
+        success: true,
+        product,
+        total_listings: listings.length,
+        sources: {
+          olx: listings.filter(l => l.source === 'olx').length,
+          quikr: listings.filter(l => l.source === 'quikr').length,
+          ebay: listings.filter(l => l.source === 'ebay').length
+        },
+        sample_listings: listings.slice(0, 5),
+        price_range: listings.length > 0 ? {
+          min: Math.min(...listings.map(l => l.price)),
+          max: Math.max(...listings.map(l => l.price)),
+          avg: Math.round(listings.reduce((sum, l) => sum + l.price, 0) / listings.length)
+        } : null
+      });
+    } catch (error: any) {
+      console.error('Scraping test failed:', error);
+      res.json({
+        success: false,
+        error: error.message,
+        fallback_note: 'When scraping fails, system uses OpenAI comparables analysis'
+      });
+    }
+  });
+
   // Image classification endpoint - supports multiple images
   app.post('/api/classify-image', isAuthenticated, upload.fields([
     { name: 'image', maxCount: 1 },
