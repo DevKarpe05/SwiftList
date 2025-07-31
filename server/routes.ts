@@ -306,26 +306,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await storage.createTitleSuggestions(suggestions);
       }
 
-      // Post to OLX directly (no queue required)
-      try {
-        // Import and use direct posting
-        const { postToOlxDirect } = await import("./bots/directOlxBot");
-        
-        // Post in background without blocking response
-        postToOlxDirect(listing).then(result => {
-          if (result.success) {
-            console.log(`✓ Successfully posted to OLX: ${result.url}`);
-          } else {
-            console.error(`✗ Failed to post to OLX: ${result.error}`);
-          }
-        }).catch(error => {
-          console.error("Direct OLX posting error:", error);
-        });
-        
-        console.log(`Initiated direct OLX posting for listing ${listing.id}`);
-      } catch (error) {
-        console.error("Failed to start OLX posting:", error);
-        // Fallback to simulation
+      // Check if real OLX posting is enabled and configured
+      const enableRealPosting = process.env.ENABLE_REAL_OLX_POSTING === 'true';
+      const hasOlxSession = !!process.env.OLX_STORAGE_B64;
+      
+      if (enableRealPosting && hasOlxSession) {
+        // Real OLX posting enabled and session available
+        try {
+          const { postToOlxDirect } = await import("./bots/directOlxBot");
+          
+          postToOlxDirect(listing).then(result => {
+            if (result.success) {
+              console.log(`✓ Successfully posted to REAL OLX: ${result.url}`);
+            } else {
+              console.error(`✗ Failed to post to real OLX: ${result.error}`);
+            }
+          }).catch(error => {
+            console.error("Real OLX posting error:", error);
+          });
+          
+          console.log(`🔴 REAL OLX POSTING initiated for listing ${listing.id}`);
+        } catch (error) {
+          console.error("Failed to start real OLX posting:", error);
+          // Fallback to simulation
+          setTimeout(async () => {
+            await storage.updateListingStatus(listing.id, 'olx', 'posted', `https://olx.in/mock/${listing.id}`);
+          }, 2000);
+        }
+      } else {
+        // Safe mode: simulation only
+        console.log(`🟡 SIMULATION MODE: Not posting to real OLX (Enable: ${enableRealPosting}, Session: ${hasOlxSession})`);
         setTimeout(async () => {
           try {
             await storage.updateListingStatus(listing.id, 'olx', 'posted', `https://olx.in/mock/${listing.id}`);
