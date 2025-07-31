@@ -147,8 +147,8 @@ export default function SmartPricingForm({
     
     // Default for general items
     return {
-      placeholder: "Condition, age, accessories, warranty, special features...",
-      examples: ["Excellent condition", "2 years old", "All accessories included", "Original packaging"]
+      placeholder: "Storage, RAM, condition, age, accessories, warranty, special features...",
+      examples: ["128GB storage", "8GB RAM", "Excellent condition", "2 years old", "All accessories included", "Original packaging", "Box & charger included"]
     };
   };
 
@@ -214,14 +214,17 @@ export default function SmartPricingForm({
       };
     }
     
-    // Default for general items
+    // Default for general items - include common tech specs
     return {
       conditions: ['Excellent', 'Very Good', 'Good', 'Fair'],
-      showStorage: false,
-      showRAM: false,
+      storage: ['32GB', '64GB', '128GB', '256GB', '512GB', '1TB', '2TB'],
+      ram: ['2GB', '4GB', '6GB', '8GB', '12GB', '16GB', '32GB'],
+      showStorage: true,
+      showRAM: true,
       showYear: false,
       showMileage: false,
       specifications: [
+        { key: 'processor', label: 'Processor', type: 'input', placeholder: 'e.g., Intel i5, Apple M1' },
         { key: 'age', label: 'Age', type: 'input', placeholder: 'e.g., 2 years old' },
         { key: 'warranty', label: 'Warranty', type: 'input', placeholder: 'e.g., 6 months remaining' },
         { key: 'accessories', label: 'Accessories', type: 'input', placeholder: 'e.g., Original box, manual' }
