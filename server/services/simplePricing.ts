@@ -33,12 +33,25 @@ export interface PricingResult {
     max: number;
   };
   reasoning?: string;
+  cachedAt?: number; // Cache timestamp
 }
 
 export class SimplePricingService {
   private lastRequestTime = 0;
+  private priceCache = new Map<string, PricingResult>();
+  private cacheExpiry = 5 * 60 * 1000; // 5 minutes cache
   
   async suggestPrice(input: SimplePricingInput): Promise<PricingResult> {
+    // Create deterministic cache key
+    const cacheKey = `${input.brand || 'unknown'}-${input.model || 'unknown'}-${input.condition}-${input.category}`.toLowerCase().replace(/\s+/g, '-');
+    
+    // Check cache first
+    const cached = this.priceCache.get(cacheKey);
+    if (cached && cached.cachedAt && (Date.now() - cached.cachedAt) < this.cacheExpiry) {
+      console.log(`📋 Using cached pricing for: ${cacheKey}`);
+      return cached;
+    }
+    
     // Add delay to prevent rate limiting
     const now = Date.now();
     const timeSinceLastRequest = now - this.lastRequestTime;
@@ -53,13 +66,11 @@ export class SimplePricingService {
     this.lastRequestTime = Date.now();
     
     try {
-      const prompt = `You are FlipBot, an expert Indian marketplace pricing analyst with deep knowledge of product valuations.
+      const prompt = `You are FlipBot, an expert Indian marketplace pricing analyst.
 
-CRITICAL: You must analyze each product INDIVIDUALLY and provide DISTINCT pricing based on:
-1. EXACT product identification (brand/model/specifications)
-2. Current Indian marketplace demand and availability  
-3. Condition-specific depreciation rates
-4. Category-specific market dynamics
+CONSISTENCY REQUIREMENT: For the EXACT same product (brand+model+condition), you MUST return IDENTICAL prices every time. Use deterministic pricing based on standard market values.
+
+CACHE KEY: ${cacheKey} (use this to ensure consistency)
 
 PRODUCT TO ANALYZE:
 - Name: ${input.productName}
@@ -168,16 +179,7 @@ If you cannot identify the exact product, provide your best estimate based on si
       }
       
       // Debug logging to track pricing issues
-      console.log("🔍 PRICING DEBUG:", {
-        productName: input.productName,
-        category: input.category,
-        brand: input.brand,
-        model: input.model,
-        aiResponse: result,
-        finalPrices: { quickPrice, medianPrice, maxPrice }
-      });
-      
-      return {
+      const pricingResult: PricingResult = {
         quickPrice,
         medianPrice,
         maxPrice,
@@ -193,7 +195,20 @@ If you cannot identify the exact product, provide your best estimate based on si
           max: maxPrice,
         },
         reasoning: result.appliedFactors?.[0]?.description || "AI market analysis",
+        cachedAt: Date.now(), // Add cache timestamp
       };
+      
+      // Cache the result
+      this.priceCache.set(cacheKey, pricingResult);
+      
+      console.log("💰 STABLE PRICING:", {
+        cacheKey,
+        productName: input.productName,
+        finalPrices: { quickPrice, medianPrice, maxPrice },
+        cached: false
+      });
+      
+      return pricingResult;
     } catch (error: any) {
       console.error("Simple pricing error:", error);
       
