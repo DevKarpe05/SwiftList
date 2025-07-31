@@ -1,6 +1,22 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { exec } from "child_process";
+import { promisify } from "util";
+
+const execAsync = promisify(exec);
+
+// Start Redis before starting the Express server
+async function startRedis() {
+  try {
+    console.log("Starting Redis server...");
+    await execAsync("./start-redis.sh");
+    console.log("Redis started successfully");
+  } catch (error) {
+    console.error("Failed to start Redis:", error);
+    console.log("Continuing without Redis - falling back to simulation mode");
+  }
+}
 
 const app = express();
 app.use(express.json());
@@ -37,6 +53,9 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  // Start Redis first
+  await startRedis();
+  
   const server = await registerRoutes(app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
