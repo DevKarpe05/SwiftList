@@ -487,6 +487,29 @@ export default function SmartPricingForm({
               rows={2}
               onChange={(e) => setExtraInfo(e.target.value)}
             />
+            
+            {/* Quick-add suggestions */}
+            <div className="mt-2">
+              <div className="text-xs text-slate-500 mb-2">💡 Quick add for {category}:</div>
+              <div className="flex flex-wrap gap-1">
+                {categoryPrompts.examples.slice(0, 4).map((example, index) => (
+                  <button
+                    key={index}
+                    type="button"
+                    onClick={() => {
+                      const currentInfo = extraInfo.trim();
+                      const newInfo = currentInfo 
+                        ? `${currentInfo}, ${example.toLowerCase()}`
+                        : example;
+                      setExtraInfo(newInfo);
+                    }}
+                    className="text-xs px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded border text-slate-600 hover:text-slate-800 transition-colors"
+                  >
+                    + {example}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
 
