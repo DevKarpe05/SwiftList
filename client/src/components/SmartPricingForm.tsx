@@ -81,6 +81,9 @@ export default function SmartPricingForm({
   const [selectedRAM, setSelectedRAM] = useState<string>('');
   const [selectedYear, setSelectedYear] = useState<string>('');
   const [selectedMileage, setSelectedMileage] = useState<string>('');
+  
+  // Additional specification inputs
+  const [specifications, setSpecifications] = useState<Record<string, string>>({});
 
   // Category-specific prompts for additional details
   const getCategoryPrompts = (category: string): { placeholder: string; examples: string[] } => {
@@ -163,7 +166,13 @@ export default function SmartPricingForm({
         showStorage: true,
         showRAM: true,
         showYear: false,
-        showMileage: false
+        showMileage: false,
+        specifications: [
+          { key: 'battery', label: 'Battery Health', type: 'select', options: ['100%', '95-99%', '90-94%', '85-89%', '80-84%', 'Below 80%'] },
+          { key: 'color', label: 'Color', type: 'select', options: ['Black', 'White', 'Blue', 'Red', 'Purple', 'Green', 'Gold', 'Silver', 'Rose Gold'] },
+          { key: 'network', label: 'Network', type: 'select', options: ['5G', '4G LTE', '3G'] },
+          { key: 'warranty', label: 'Warranty', type: 'input', placeholder: 'e.g., 6 months remaining' }
+        ]
       };
     }
     
@@ -175,7 +184,14 @@ export default function SmartPricingForm({
         showStorage: true,
         showRAM: true,
         showYear: false,
-        showMileage: false
+        showMileage: false,
+        specifications: [
+          { key: 'processor', label: 'Processor', type: 'select', options: ['Intel i3', 'Intel i5', 'Intel i7', 'Intel i9', 'AMD Ryzen 3', 'AMD Ryzen 5', 'AMD Ryzen 7', 'Apple M1', 'Apple M2', 'Apple M3'] },
+          { key: 'graphics', label: 'Graphics', type: 'select', options: ['Integrated', 'NVIDIA GTX', 'NVIDIA RTX', 'AMD Radeon', 'Intel Iris'] },
+          { key: 'screen', label: 'Screen Size', type: 'select', options: ['11"', '13"', '14"', '15"', '16"', '17"'] },
+          { key: 'os', label: 'Operating System', type: 'select', options: ['Windows 11', 'Windows 10', 'macOS', 'Linux'] },
+          { key: 'warranty', label: 'Warranty', type: 'input', placeholder: 'e.g., 1 year remaining' }
+        ]
       };
     }
     
@@ -187,7 +203,14 @@ export default function SmartPricingForm({
         showStorage: false,
         showRAM: false,
         showYear: true,
-        showMileage: true
+        showMileage: true,
+        specifications: [
+          { key: 'fuel', label: 'Fuel Type', type: 'select', options: ['Petrol', 'Diesel', 'CNG', 'Electric', 'Hybrid'] },
+          { key: 'transmission', label: 'Transmission', type: 'select', options: ['Manual', 'Automatic', 'CVT'] },
+          { key: 'ownership', label: 'Ownership', type: 'select', options: ['1st Owner', '2nd Owner', '3rd Owner', '4th+ Owner'] },
+          { key: 'insurance', label: 'Insurance', type: 'select', options: ['Valid', 'Expired', 'Third Party', 'Comprehensive'] },
+          { key: 'rto', label: 'RTO', type: 'input', placeholder: 'e.g., DL-8C' }
+        ]
       };
     }
     
@@ -197,7 +220,12 @@ export default function SmartPricingForm({
       showStorage: false,
       showRAM: false,
       showYear: false,
-      showMileage: false
+      showMileage: false,
+      specifications: [
+        { key: 'age', label: 'Age', type: 'input', placeholder: 'e.g., 2 years old' },
+        { key: 'warranty', label: 'Warranty', type: 'input', placeholder: 'e.g., 6 months remaining' },
+        { key: 'accessories', label: 'Accessories', type: 'input', placeholder: 'e.g., Original box, manual' }
+      ]
     };
   };
 
@@ -242,6 +270,16 @@ export default function SmartPricingForm({
     if (selectedYear) specs.push(`${selectedYear} model`);
     if (selectedMileage) specs.push(selectedMileage);
     
+    // Add custom specifications
+    Object.entries(specifications).forEach(([key, value]) => {
+      if (value.trim()) {
+        const specOption = categoryOptions.specifications?.find(spec => spec.key === key);
+        if (specOption) {
+          specs.push(`${specOption.label}: ${value}`);
+        }
+      }
+    });
+    
     if (specs.length > 0) {
       description += `Key specs: ${specs.join(', ')}. `;
     }
@@ -260,7 +298,7 @@ export default function SmartPricingForm({
   // Update description whenever details change
   React.useEffect(() => {
     updateDescriptionFromDetails();
-  }, [selectedCondition, selectedStorage, selectedRAM, selectedYear, selectedMileage, userAttributes.brand, userAttributes.model, extraInfo]);
+  }, [selectedCondition, selectedStorage, selectedRAM, selectedYear, selectedMileage, userAttributes.brand, userAttributes.model, extraInfo, specifications]);
 
   // Simple pricing calculation
   const pricingMutation = useMutation({
@@ -501,6 +539,54 @@ export default function SmartPricingForm({
                   >
                     {mileage}
                   </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Additional Specifications */}
+          {categoryOptions.specifications && categoryOptions.specifications.length > 0 && (
+            <div>
+              <Label className="text-sm font-medium text-slate-600 mb-3 block">Additional Specifications</Label>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {categoryOptions.specifications.map((spec) => (
+                  <div key={spec.key}>
+                    <Label className="text-xs text-slate-500 mb-1 block">{spec.label}</Label>
+                    {spec.type === 'select' ? (
+                      <div className="flex flex-wrap gap-1">
+                        {spec.options?.map((option) => (
+                          <button
+                            key={option}
+                            type="button"
+                            onClick={() => {
+                              const currentValue = specifications[spec.key];
+                              setSpecifications(prev => ({
+                                ...prev,
+                                [spec.key]: currentValue === option ? '' : option
+                              }));
+                            }}
+                            className={`px-2 py-1 text-xs rounded border transition-colors ${
+                              specifications[spec.key] === option
+                                ? 'bg-indigo-500 text-white border-indigo-500'
+                                : 'bg-white text-slate-600 border-slate-300 hover:border-indigo-300 hover:bg-indigo-50'
+                            }`}
+                          >
+                            {option}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <Input
+                        placeholder={spec.placeholder}
+                        value={specifications[spec.key] || ''}
+                        onChange={(e) => setSpecifications(prev => ({
+                          ...prev,
+                          [spec.key]: e.target.value
+                        }))}
+                        className="text-sm"
+                      />
+                    )}
+                  </div>
                 ))}
               </div>
             </div>
