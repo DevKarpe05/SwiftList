@@ -61,14 +61,23 @@ export function ProgressiveListingFlow({
   const generateListingMutation = useMutation({
     mutationFn: async (completeData: any) => {
       // Generate optimized copy
-      const copyFormData = new FormData();
-      copyFormData.append('productName', `${completeData.brand} ${completeData.model}`);
-      copyFormData.append('category', completeData.category);
-      copyFormData.append('condition', completeData.condition);
-      copyFormData.append('additionalInfo', completeData.additionalInfo || '');
-      copyFormData.append('image_url', imageUrl);
+      const copyPayload = {
+        productName: `${completeData.brand} ${completeData.model}`,
+        category: completeData.category,
+        condition: completeData.condition,
+        additionalInfo: completeData.additionalInfo || '',
+        image_url: imageUrl
+      };
       
-      const copyResponse = await apiRequest('POST', '/api/generate-copy', copyFormData);
+      console.log('🔍 Generate copy payload:', copyPayload);
+      
+      const copyResponse = await fetch('/api/generate-copy', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(copyPayload),
+      });
       const copyData = await copyResponse.json();
 
       // Generate pricing

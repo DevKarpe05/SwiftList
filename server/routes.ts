@@ -215,20 +215,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { productName, category, condition, additionalInfo, image_url } = req.body;
       
-      const { CopyService } = await import('./services/openai');
-      const copyService = new CopyService();
+      console.log('📝 Generate copy request:', { productName, category, condition, image_url: image_url ? 'present' : 'missing' });
       
-      // Use existing generateCopy method structure
-      const result = await copyService.generateCopy(
-        productName || '',
-        image_url || '',
-        condition || 'good',
-        []  // No additional images for this endpoint
-      );
+      // Simple fallback copy generation without image analysis
+      const titles = [
+        `${productName} for Sale - ${condition} Condition`,
+        `Good Quality ${productName} Available`,
+        `${productName} - Ready to Use`
+      ];
+      
+      const description = `Quality ${productName} in ${condition} condition. ${additionalInfo ? additionalInfo + ' ' : ''}Perfect for immediate use. Serious buyers only.`;
 
       res.json({
-        titles: result.titleOptions || [`${productName} for Sale`],
-        description: result.description || `Quality ${productName} in ${condition} condition.`
+        titles,
+        description
       });
     } catch (error) {
       console.error("Generate copy error:", error);
