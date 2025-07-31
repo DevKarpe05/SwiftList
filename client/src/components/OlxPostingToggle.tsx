@@ -12,8 +12,8 @@ export function OlxPostingToggle() {
     refetchInterval: 10000, // Check every 10 seconds
   });
 
-  const hasOlxSession = sessionStatus?.status === 'healthy';
-  const isRealPostingMode = false; // Would be determined by environment variable
+  const hasOlxSession = (sessionStatus as any)?.status === 'healthy';
+  const isRealPostingMode = false; // Determined by environment variable on server
 
   return (
     <Card className="border-l-4 border-l-blue-500">

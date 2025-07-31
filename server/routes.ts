@@ -229,9 +229,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Format response to match expected interface
       const response = {
         // Three pricing strategies based on the suggested price
-        quickPrice: Math.round((result.suggestedPrice || 0) * 0.92), // 8% below for quick sale
-        medianPrice: result.suggestedPrice || 0,                   // Main suggested price
-        maxPrice: Math.round((result.suggestedPrice || 0) * 1.08),   // 8% above for max cash
+        quickPrice: Math.round(Number(result.suggestedPrice || 0) * 0.92), // 8% below for quick sale
+        medianPrice: Number(result.suggestedPrice || 0),                   // Main suggested price
+        maxPrice: Math.round(Number(result.suggestedPrice || 0) * 1.08),   // 8% above for max cash
         
         // Confidence and transparency
         confidence: (result.confidence || 0) > 0.8 ? 'green' : (result.confidence || 0) > 0.6 ? 'amber' : 'red',
@@ -251,7 +251,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         sellingTimeEstimate: (result.confidence || 0) > 0.8 ? '3-7 days' : '1-2 weeks',
         
         // Backward compatibility
-        finalPrice: result.suggestedPrice || 0, 
+        finalPrice: Number(result.suggestedPrice || 0), 
         priceRange: result.priceRange,
         missingCriticalAttributes: [],
         needsUserInput: false,
@@ -326,7 +326,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           });
           
           console.log(`🔴 REAL OLX POSTING initiated for listing ${listing.id}`);
-        } catch (error) {
+        } catch (error: any) {
           console.error("Failed to start real OLX posting:", error);
           // Fallback to simulation
           setTimeout(async () => {
@@ -339,7 +339,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         setTimeout(async () => {
           try {
             await storage.updateListingStatus(listing.id, 'olx', 'posted', `https://olx.in/mock/${listing.id}`);
-          } catch (error) {
+          } catch (error: any) {
             console.error("Mock posting error:", error);
           }
         }, 2000);

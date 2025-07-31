@@ -8,6 +8,7 @@ import StatsOverview from "@/components/StatsOverview";
 import { OlxSessionManager } from "@/components/OlxSessionManager";
 import { TestingDashboard } from "@/components/TestingDashboard";
 import { OlxPostingToggle } from "@/components/OlxPostingToggle";
+import { OlxSetupGuide } from "@/components/OlxSetupGuide";
 import { isUnauthorizedError } from "@/lib/authUtils";
 
 export default function Home() {
@@ -72,6 +73,11 @@ export default function Home() {
         {/* OLX Posting Mode Status */}
         <section className="mb-8">
           <OlxPostingToggle />
+        </section>
+
+        {/* OLX Setup Guide */}
+        <section id="olx-setup-section" className="mb-12">
+          <OlxSetupGuide />
         </section>
 
         {/* OLX Session Management Section */}
