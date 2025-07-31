@@ -205,29 +205,62 @@ export default function SmartPricingForm({
 
   // Auto-update description based on selected details
   const updateDescriptionFromDetails = () => {
-    const details = [];
+    const brand = userAttributes.brand || '';
+    const model = userAttributes.model || '';
+    const additionalNotes = extraInfo.trim();
     
-    if (selectedCondition) details.push(`Condition: ${selectedCondition}`);
-    if (selectedStorage) details.push(`Storage: ${selectedStorage}`);
-    if (selectedRAM) details.push(`RAM: ${selectedRAM}`);
-    if (selectedYear) details.push(`Year: ${selectedYear}`);
-    if (selectedMileage) details.push(`Mileage: ${selectedMileage}`);
+    // Build first-person seller description
+    let description = '';
     
-    if (details.length > 0) {
-      const baseDescription = originalDescription || '';
-      const detailsText = details.join(', ');
-      const updatedDescription = baseDescription 
-        ? `${baseDescription}\n\nProduct Details: ${detailsText}`
-        : `Product Details: ${detailsText}`;
-      
-      onDescriptionUpdate?.(updatedDescription);
+    // Opening line
+    if (brand && model) {
+      description += `I'm selling my ${brand} ${model}. `;
+    } else if (brand) {
+      description += `I'm selling my ${brand} device. `;
+    } else {
+      description += `I'm selling this item. `;
     }
+    
+    // Condition statement
+    if (selectedCondition) {
+      const conditionText = selectedCondition.toLowerCase();
+      if (conditionText === 'excellent') {
+        description += `It's in excellent condition - barely used and well-maintained. `;
+      } else if (conditionText === 'very good') {
+        description += `It's in very good condition with minimal signs of use. `;
+      } else if (conditionText === 'good') {
+        description += `It's in good working condition with some minor wear. `;
+      } else if (conditionText === 'fair') {
+        description += `It's in fair condition but still functions perfectly. `;
+      }
+    }
+    
+    // Technical specifications
+    const specs = [];
+    if (selectedStorage) specs.push(selectedStorage);
+    if (selectedRAM) specs.push(selectedRAM);
+    if (selectedYear) specs.push(`${selectedYear} model`);
+    if (selectedMileage) specs.push(selectedMileage);
+    
+    if (specs.length > 0) {
+      description += `Key specs: ${specs.join(', ')}. `;
+    }
+    
+    // Additional details
+    if (additionalNotes) {
+      description += `Additional details: ${additionalNotes}. `;
+    }
+    
+    // Closing
+    description += `Feel free to contact me for any questions or to arrange viewing!`;
+    
+    onDescriptionUpdate?.(description);
   };
 
   // Update description whenever details change
   React.useEffect(() => {
     updateDescriptionFromDetails();
-  }, [selectedCondition, selectedStorage, selectedRAM, selectedYear, selectedMileage]);
+  }, [selectedCondition, selectedStorage, selectedRAM, selectedYear, selectedMileage, userAttributes.brand, userAttributes.model, extraInfo]);
 
   // Simple pricing calculation
   const pricingMutation = useMutation({
