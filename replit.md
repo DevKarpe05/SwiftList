@@ -308,3 +308,11 @@ Preferred communication style: Simple, everyday language.
 - ✓ Real-time description updates when product details change
 - ✓ Natural language description formatting with condition statements and specifications
 - ✓ Combined UI approach with both structured selections and quick-add options
+
+### Storage-Aware Dynamic Pricing System (January 31, 2025)
+- ✓ Enhanced cache keys to include storage and specification details for accurate price differentiation
+- ✓ Updated AI pricing prompts to explicitly consider storage premiums (64GB→128GB: +₹2-5k, 128GB→256GB: +₹5-8k)
+- ✓ Real-time pricing recalculation when storage, RAM, or other specifications change
+- ✓ Added comprehensive specification tracking to additionalInfo for pricing calculations
+- ✓ Fixed pricing system to dynamically adapt based on condition and tech specs
+- ✓ Pricing now accurately reflects storage/RAM value differences in Indian marketplace

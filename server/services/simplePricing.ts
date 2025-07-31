@@ -42,8 +42,10 @@ export class SimplePricingService {
   private cacheExpiry = 5 * 60 * 1000; // 5 minutes cache
   
   async suggestPrice(input: SimplePricingInput): Promise<PricingResult> {
-    // Create deterministic cache key
-    const cacheKey = `${input.brand || 'unknown'}-${input.model || 'unknown'}-${input.condition}-${input.category}`.toLowerCase().replace(/\s+/g, '-');
+    // Create deterministic cache key including storage/specs for proper differentiation
+    const additionalSpecs = input.additionalInfo || '';
+    const specsHash = additionalSpecs.toLowerCase().replace(/[^a-z0-9]/g, '').substring(0, 20);
+    const cacheKey = `${input.brand || 'unknown'}-${input.model || 'unknown'}-${input.condition}-${input.category}-${specsHash}`.toLowerCase().replace(/\s+/g, '-');
     
     // Check cache first
     const cached = this.priceCache.get(cacheKey);
@@ -81,10 +83,17 @@ PRODUCT TO ANALYZE:
 - Additional Info: ${input.additionalInfo || 'None'}
 
 MANDATORY PRICING DIFFERENTIATION:
-📱 ELECTRONICS: Base prices vary dramatically by specs/age
+📱 ELECTRONICS: Base prices vary dramatically by specs/age/storage
 - Latest iPhone/MacBook: ₹40,000-₹1,50,000
 - Mid-range phones/laptops: ₹15,000-₹60,000  
 - Older electronics: ₹5,000-₹25,000
+
+STORAGE/RAM/SPECS PREMIUMS (apply to base model price):
+- 64GB→128GB: +₹2,000-₹5,000
+- 128GB→256GB: +₹5,000-₹8,000  
+- 256GB→512GB: +₹8,000-₹12,000
+- 8GB→16GB RAM: +₹3,000-₹7,000
+- 16GB→32GB RAM: +₹6,000-₹12,000
 
 🎸 MUSICAL INSTRUMENTS: Brand/model critical
 - Professional guitars (Yamaha/Taylor): ₹15,000-₹80,000
@@ -116,6 +125,13 @@ CONFIDENCE EXAMPLES:
 - "iPhone 13 Pro 256GB" = GREEN (0.9) - exact model, strong Apple resale data
 - "Yamaha acoustic guitar" = AMBER (0.7) - brand known, model unclear
 - "Generic smartphone" = RED (0.3) - no brand/model details, category estimate only
+
+STORAGE/SPECIFICATION ANALYSIS CRITICAL:
+- Parse the additionalInfo for storage (32GB, 64GB, 128GB, 256GB, 512GB, 1TB, 2TB)
+- Parse for RAM specifications (4GB, 6GB, 8GB, 12GB, 16GB, 32GB)
+- Apply storage/RAM premiums to base model pricing
+- Higher storage = significantly higher resale value
+- Example: iPhone 13 128GB vs 256GB = ₹8,000-₹12,000 difference
 
 ALWAYS PROVIDE HIGH CONFIDENCE when you can identify the specific product clearly from the input data!
 
