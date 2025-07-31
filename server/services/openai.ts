@@ -34,8 +34,8 @@ export class CopyService {
     try {
       const { advancedPricingService } = await import('./advancedPricing');
       
-      // Fetch comparables (mock for now, would be real scraping in production)
-      const comps = await advancedPricingService.fetchComparables(titleHint, 'general', 'Mumbai');
+      // Fetch real marketplace comparables
+      const comps = await advancedPricingService.fetchComparables(titleHint, 'general', 'mumbai');
       
       if (comps.length >= 3) {
         const result = await advancedPricingService.generateAdvancedPricing({

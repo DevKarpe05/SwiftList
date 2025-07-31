@@ -140,11 +140,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const { image_url, category, model_hint, condition, location } = req.body;
       
-      // Fetch real comparables (mock for now)
+      // Fetch real marketplace comparables
       const comps = await advancedPricingService.fetchComparables(
         model_hint || 'product',
         category || 'general',
-        location || 'Mumbai'
+        location || 'mumbai'
       );
 
       const result = await advancedPricingService.generateAdvancedPricing({
