@@ -30,6 +30,41 @@ export class CopyService {
     condition: 'new' | 'like-new' | 'good' | 'fair' | 'needs-repair',
     additionalImageUrls: string[] = []
   ): Promise<AutoCopy> {
+    // Try advanced pricing with comparables first
+    try {
+      const { advancedPricingService } = await import('./advancedPricing');
+      
+      // Fetch comparables (mock for now, would be real scraping in production)
+      const comps = await advancedPricingService.fetchComparables(titleHint, 'general', 'Mumbai');
+      
+      if (comps.length >= 3) {
+        const result = await advancedPricingService.generateAdvancedPricing({
+          image_url: primaryImageUrl,
+          category: 'general',
+          model_hint: titleHint,
+          condition,
+          location: 'Mumbai',
+          comps
+        });
+
+        return {
+          titleOptions: result.titles,
+          description: result.description,
+          price: result.pricing.balancedPrice,
+          category: 'general',
+          confidence: result.modelConfidence,
+          brand: result.modelGuess.split(' ')[0] || undefined,
+          model: result.modelGuess,
+          quickPrice: result.pricing.quickPrice,
+          medianPrice: result.pricing.balancedPrice,
+          maxPrice: result.pricing.maxPrice,
+        };
+      }
+    } catch (error) {
+      console.log('Advanced pricing unavailable, falling back to AI-only approach:', error);
+    }
+
+    // Fallback to original AI-only approach
     try {
       const prompt = `You are FlipBot, a resale listing assistant for the Indian market.  
 Your goals for every item are:

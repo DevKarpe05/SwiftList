@@ -264,3 +264,12 @@ Preferred communication style: Simple, everyday language.
 - ✓ Enhanced UI with brand/model detection cards and pricing strategy explanations
 - ✓ Integrated comparables-based pricing with instant visual feedback
 - ✓ Removed dependency on manual input for pricing calculations
+
+### Advanced Statistical Pricing Engine (January 30, 2025)
+- ✓ Implemented sophisticated pricing algorithm with IQR filtering and outlier removal
+- ✓ Added recency weighting, sold listing prioritization, and statistical distribution analysis
+- ✓ Condition-based percentile positioning (new: 75th, like-new: 50th, good: 35th, etc.)
+- ✓ Confidence scoring based on sample size, price spread, and data recency
+- ✓ Three-tier pricing: Quick (10% below), Balanced (market median), Max (7% above)
+- ✓ Coefficient of variation analysis for price spread assessment
+- ✓ Hybrid approach: Advanced stats when comparables available, AI fallback otherwise

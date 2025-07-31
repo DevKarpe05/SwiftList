@@ -133,6 +133,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Advanced pricing endpoint with comparables
+  app.post('/api/advanced-pricing', isAuthenticated, async (req: any, res) => {
+    try {
+      const { advancedPricingService } = await import('./services/advancedPricing');
+      
+      const { image_url, category, model_hint, condition, location } = req.body;
+      
+      // Fetch real comparables (mock for now)
+      const comps = await advancedPricingService.fetchComparables(
+        model_hint || 'product',
+        category || 'general',
+        location || 'Mumbai'
+      );
+
+      const result = await advancedPricingService.generateAdvancedPricing({
+        image_url,
+        category: category || 'general',
+        model_hint,
+        condition: condition || 'good',
+        location: location || 'Mumbai',
+        comps
+      });
+
+      res.json({
+        ...result,
+        // Format for UI compatibility
+        quickPrice: result.pricing.quickPrice,
+        medianPrice: result.pricing.balancedPrice,
+        maxPrice: result.pricing.maxPrice,
+        confidence: result.pricing.confidence,
+        confidenceScore: result.modelConfidence,
+        compCount: result.pricing.compCount,
+        spread: result.pricing.spread,
+      });
+    } catch (error) {
+      console.error("Advanced pricing error:", error);
+      res.status(500).json({ 
+        message: error instanceof Error ? error.message : "Failed to calculate advanced pricing" 
+      });
+    }
+  });
+
   // Simple pricing endpoint - using OpenAI
   app.post('/api/smart-pricing', isAuthenticated, async (req: any, res) => {
     try {
