@@ -70,25 +70,18 @@ export default function Home() {
         {/* Stats Overview */}
         <StatsOverview />
         
-        {/* OLX Posting Mode Status */}
-        <section className="mb-8">
-          <OlxPostingToggle />
-        </section>
-
-        {/* OLX Setup Guide */}
-        <section id="olx-setup-section" className="mb-12">
-          <OlxSetupGuide />
-        </section>
-
-        {/* OLX Session Management Section */}
-        <section id="olx-session-section" className="mb-12">
-          <OlxSessionManager />
-        </section>
-
-        {/* Testing Dashboard Section */}
-        <section id="testing-section" className="mb-12">
-          <TestingDashboard />
-        </section>
+        {/* OLX Setup & Session Management - Collapsed for cleaner UI */}
+        <details className="mb-8">
+          <summary className="cursor-pointer font-medium text-slate-700 hover:text-slate-900 mb-4">
+            🔧 OLX Setup & Testing (Click to expand)
+          </summary>
+          <div className="space-y-8 pl-4">
+            <OlxPostingToggle />
+            <OlxSetupGuide />
+            <OlxSessionManager />
+            <TestingDashboard />
+          </div>
+        </details>
 
         {/* Dashboard Section */}
         <section id="dashboard-section" className="mb-12">
