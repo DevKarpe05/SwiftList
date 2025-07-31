@@ -5,25 +5,25 @@ const copyExamples = [
   {
     product: "iPhone 13 Pro 128GB",
     old: "iPhone 13 Pro 128GB in very good condition. Camera works fine. Battery good. Some scratches.",
-    new: "💎 My pristine iPhone 13 Pro 128GB - barely used and babied! Pro camera system takes stunning photos, battery health is perfect at 98%. Upgrading to 15 Pro so letting this go. Serious buyers only - first to see will buy! WhatsApp for instant response 📞",
+    new: "Selling my iPhone 13 Pro 128GB in very good condition. Shows minimal wear from normal use. Pro camera system works perfectly, battery health is at 98%. Upgrading to newer model. Feel free to message with any questions.",
     category: "Electronics"
   },
   {
     product: "MacBook Air M1",
     old: "Apple MacBook Air M1 2020 in good condition. 8GB RAM, 256GB storage. Works well with minor wear. Selling due to upgrade.",
-    new: "🌟 Selling my trusty MacBook Air M1 - this beauty has been my faithful work companion! Shows minimal wear but still runs like a dream. 8GB RAM + 256GB means lightning-fast performance for everything. Upgrading to Pro model so this gem needs a new home. Won't last long at this price! Cash preferred 📱",
+    new: "Looking to sell my MacBook Air M1. It's been great but I've upgraded. Has some minor wear but works perfectly. Specs: 8GB RAM, 256GB storage - smooth performance for work and personal use. Happy to provide more details if needed.",
     category: "Laptops"
   },
   {
     product: "Royal Enfield Classic 350",
     old: "Royal Enfield Classic 350 2019 model. Well maintained. 15000 km. Good condition.",
-    new: "🏍️ My beloved Royal Enfield Classic 350 (2019) looking for a new rider! 15K km of pure joy, well-maintained with service history. Thumping sound that turns heads everywhere. Genuine reason for sale - relocating for work. Serious bikers only! 💯",
+    new: "Selling my Royal Enfield Classic 350 (2019) in good condition. 15K km, well-maintained with service history. Classic thumping sound, runs well. Relocating for work so need to sell. Contact me if you're interested.",
     category: "Vehicles"
   },
   {
     product: "Yamaha FG800 Guitar",
     old: "Yamaha FG800 acoustic guitar for sale. Good condition with minor wear. Sounds good.",
-    new: "🎸 Amazing Yamaha FG800 that's been my musical companion! Rich, warm tone perfect for beginners and pros alike. Shows honest character marks but plays beautifully. Moving abroad and can't take it. This won't last long - cash deals preferred! 🔥",
+    new: "Selling my Yamaha FG800 acoustic guitar in good condition. Shows some minor wear but plays beautifully. Rich, warm tone that's great for all skill levels. Moving abroad and can't take it with me. Open to reasonable offers.",
     category: "Music"
   }
 ];
@@ -33,10 +33,10 @@ export default function CopyExamples() {
     <div className="space-y-6">
       <div className="text-center mb-8">
         <h2 className="text-2xl font-bold text-slate-900 mb-2">
-          Before vs After: Copy-Writing Revolution
+          Before vs After: Natural Copy-Writing
         </h2>
         <p className="text-slate-600">
-          See how FlipBot transforms robotic descriptions into compelling, human sales copy
+          See how FlipBot transforms robotic descriptions into natural, human-friendly copy
         </p>
       </div>
 
@@ -61,7 +61,7 @@ export default function CopyExamples() {
               {/* After */}
               <div className="bg-green-50 border border-green-200 rounded-lg p-4">
                 <div className="flex items-center gap-2 mb-2">
-                  <span className="text-green-600 font-medium">✅ AFTER (Compelling)</span>
+                  <span className="text-green-600 font-medium">✅ AFTER (Natural & Human)</span>
                 </div>
                 <p className="text-slate-700 text-sm leading-relaxed">{example.new}</p>
               </div>
@@ -77,19 +77,19 @@ export default function CopyExamples() {
         <CardContent>
           <div className="grid md:grid-cols-2 gap-4 text-sm">
             <div>
-              <h4 className="font-medium text-blue-900 mb-2">Emotional Connection</h4>
+              <h4 className="font-medium text-blue-900 mb-2">Natural Language</h4>
               <ul className="text-blue-700 space-y-1">
-                <li>• Emojis and emotional hooks (🌟, 💎, 🔥)</li>
-                <li>• First-person language ("my trusty", "I'm selling")</li>
-                <li>• Personal attachment ("been my companion")</li>
+                <li>• First-person language ("my", "I'm selling")</li>
+                <li>• Conversational tone without being pushy</li>
+                <li>• Genuine, honest descriptions</li>
               </ul>
             </div>
             <div>
-              <h4 className="font-medium text-blue-900 mb-2">Sales Psychology</h4>
+              <h4 className="font-medium text-blue-900 mb-2">Better Information</h4>
               <ul className="text-blue-700 space-y-1">
-                <li>• Benefits over features ("lightning-fast" vs "8GB")</li>
+                <li>• Clear condition descriptions</li>
                 <li>• Genuine selling reasons ("upgrading", "moving")</li>
-                <li>• Urgency and scarcity ("won't last long")</li>
+                <li>• Helpful specs in natural language</li>
               </ul>
             </div>
           </div>

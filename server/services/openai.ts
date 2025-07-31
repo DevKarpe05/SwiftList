@@ -114,18 +114,18 @@ ANALYSIS REQUIREMENTS:
    - Median: Current market price for ~7 day sales
    - Max: 5-10% above median for patient sellers (2-3 weeks)
 
-6. COMPELLING LISTING CONTENT:
-   - Generate exactly 3-4 catchy title variations ≤ 55 chars each
-   - Write ONE AMAZING description ≤ 400 chars that SELLS the product
-   - Use emotional triggers, urgency, and benefits (not just features)
-   - Sound like a real person selling their prized possession
+6. NATURAL LISTING CONTENT:
+   - Generate exactly 3-4 clear title variations ≤ 55 chars each
+   - Write ONE natural description ≤ 400 chars that sounds genuinely human
+   - Be friendly and honest, not overly pushy or dramatic
+   - Include relevant details and genuine selling reason
    - Include category classification
    - Provide confidence score (0-1) for product identification and pricing accuracy
 
 OUTPUT FORMAT (JSON only):
 {
   "titleOptions": ["Brand Model Condition", "Brand Model Feature", "Category Brand Good", "Type Brand Specs"],
-  "description": "🌟 Amazing [Product] in [condition]! This beauty has been my pride & joy but time to upgrade. [Key specs]. Perfect for [use case]. Selling because [reason]. [Urgency]. Cash preferred! 📱",
+  "description": "Selling my [Product] in [condition]. [Key specs mentioned naturally]. [Genuine reason for selling]. [Contact preference if needed].",
   "price": 25000,
   "category": "electronics",
   "confidence": 0.85,
@@ -137,12 +137,12 @@ OUTPUT FORMAT (JSON only):
 }
 
 DESCRIPTION WRITING RULES:
-- Start with emoji + emotional hook ("🌟 Amazing", "💎 Pristine", "🔥 Hot deal")
-- Use first person ("my", "I'm selling", "I've loved this")
-- Include 2-3 key specs/benefits in natural language
-- Add genuine selling reason ("upgraded", "moving abroad", "need cash")
-- Create urgency ("won't last long", "first to see will buy", "serious buyers only")
-- End with contact preference ("Cash preferred! 📱", "WhatsApp for quick response!")
+- Start simply: "Selling my [product]" or "Looking to sell my [product]"
+- Use first person naturally ("my", "I'm selling") without overdoing it
+- Include 2-3 key specs in conversational language
+- Add a genuine, brief selling reason ("upgrading", "moving", "don't use much")
+- Keep tone friendly but not overly enthusiastic
+- Optional: End with simple contact note if natural ("Feel free to message")
 
 PRICING METHODOLOGY:
 1. Identify the EXACT product model, variant, and specifications

@@ -241,32 +241,32 @@ export default function SmartPricingForm({
     // Create compelling, human-like seller copy
     let description = '';
     
-    // Dynamic opening based on product type and condition
+    // Simple, natural opening
     if (brand && model) {
       if (selectedCondition === 'Excellent') {
-        description += `🌟 Selling my pristine ${brand} ${model} - this beauty has been my pride and joy! `;
+        description += `Selling my ${brand} ${model} in excellent condition. `;
       } else if (selectedCondition === 'Very Good') {
-        description += `📱 Time to let go of my trusty ${brand} ${model}. It's been fantastic but I've upgraded! `;
+        description += `Looking to sell my ${brand} ${model}. It's been great but I've upgraded. `;
       } else if (selectedCondition === 'Good') {
-        description += `💯 My reliable ${brand} ${model} is looking for a new home. Still works perfectly! `;
+        description += `Selling my ${brand} ${model} in good condition. `;
       } else {
-        description += `🔥 Great deal on my ${brand} ${model} - perfect for someone who wants quality at a steal! `;
+        description += `Selling my ${brand} ${model}. Good value for the price. `;
       }
     } else {
-      description += `🚀 Amazing opportunity to own this fantastic item! `;
+      description += `Selling this item in good condition. `;
     }
     
-    // Condition-specific selling points
+    // Condition details in natural language
     if (selectedCondition) {
       const conditionText = selectedCondition.toLowerCase();
       if (conditionText === 'excellent') {
-        description += `Honestly, it looks almost brand new - I've babied this thing! No scratches, dents, or issues whatsoever. `;
+        description += `Looks almost like new with no visible wear. `;
       } else if (conditionText === 'very good') {
-        description += `Shows very minimal wear from careful use. You'd be hard-pressed to find any flaws! `;
+        description += `Shows minimal wear from normal use. `;
       } else if (conditionText === 'good') {
-        description += `Has some character marks but nothing that affects performance. Still looks great! `;
+        description += `Has some minor wear but works perfectly. `;
       } else if (conditionText === 'fair') {
-        description += `Shows honest wear but runs like a champ. Perfect if you care more about function than looks! `;
+        description += `Shows normal wear but functions well. `;
       }
     }
     
@@ -326,12 +326,12 @@ export default function SmartPricingForm({
       }
     });
     
-    // Write specs in engaging way
+    // Write specs naturally
     if (specs.length > 0) {
       if (specDetails.length > 0) {
-        description += `What makes this special? ${specs.join(' • ')} - that means ${specDetails.join(' and ')}! `;
+        description += `Specs: ${specs.join(', ')} - ${specDetails.join(' and ')}. `;
       } else {
-        description += `Here's what you're getting: ${specs.join(' • ')}. `;
+        description += `Specs: ${specs.join(', ')}. `;
       }
     }
     
@@ -349,12 +349,12 @@ export default function SmartPricingForm({
       description += `Bonus: ${additionalNotes}. `;
     }
     
-    // Strong closing with urgency
+    // Simple, natural closing
     const closings = [
-      `Serious buyers only - this won't last long at this price! 💬 Message me to arrange viewing.`,
-      `Price is firm but fair. First to see it will buy it! 📞 Call/text for quick response.`,
-      `Ready to sell fast to the right buyer. Cash preferred! 🤝 Let's make a deal.`,
-      `Genuine reason for sale. No time-wasters please! 📱 WhatsApp for instant reply.`
+      `Feel free to message with any questions.`,
+      `Happy to provide more details if needed.`,
+      `Contact me if you're interested.`,
+      `Open to reasonable offers.`
     ];
     
     description += closings[Math.floor(Math.random() * closings.length)];
