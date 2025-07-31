@@ -8,10 +8,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiRequest } from "@/lib/queryClient";
 import { isUnauthorizedError } from "@/lib/authUtils";
-import { CloudUpload, Sparkles, Save, Rocket, Loader2 } from "lucide-react";
+import { CloudUpload, Sparkles, Save, Rocket, Loader2, Zap } from "lucide-react";
 import SmartPricingForm from "./SmartPricingForm";
+import { ProgressiveListingFlow } from "./ProgressiveListingFlow";
 
 interface TitleSuggestion {
   title: string;

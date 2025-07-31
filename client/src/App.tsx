@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
 import Home from "@/pages/home";
+import NewListingFlow from "@/components/NewListingFlow";
 import { useAuth } from "@/hooks/useAuth";
 
 function Router() {
@@ -18,6 +19,7 @@ function Router() {
       ) : (
         <>
           <Route path="/" component={Home} />
+          <Route path="/new-flow" component={NewListingFlow} />
         </>
       )}
       <Route component={NotFound} />
