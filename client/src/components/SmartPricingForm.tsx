@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -45,11 +45,13 @@ interface SmartPricingFormProps {
   condition: string;
   aiConfidence: number;
   onPriceUpdate: (price: number, confidence: number) => void;
+  onDescriptionUpdate?: (description: string) => void;
   className?: string;
   // Auto-detected product info that will populate the form
   detectedBrand?: string;
   detectedModel?: string;
   detectedSpecs?: string;
+  originalDescription?: string;
 }
 
 export default function SmartPricingForm({
@@ -58,10 +60,12 @@ export default function SmartPricingForm({
   condition,
   aiConfidence,
   onPriceUpdate,
+  onDescriptionUpdate,
   className = "",
   detectedBrand = "",
   detectedModel = "",
   detectedSpecs = "",
+  originalDescription = "",
 }: SmartPricingFormProps) {
   const [userAttributes, setUserAttributes] = useState<Record<string, string | number>>({
     brand: detectedBrand,
@@ -70,6 +74,13 @@ export default function SmartPricingForm({
   const [extraInfo, setExtraInfo] = useState(detectedSpecs);
   const [pricingResult, setPricingResult] = useState<SmartPricingResult | null>(null);
   const { toast } = useToast();
+
+  // Structured product details state
+  const [selectedCondition, setSelectedCondition] = useState<string>('');
+  const [selectedStorage, setSelectedStorage] = useState<string>('');
+  const [selectedRAM, setSelectedRAM] = useState<string>('');
+  const [selectedYear, setSelectedYear] = useState<string>('');
+  const [selectedMileage, setSelectedMileage] = useState<string>('');
 
   // Category-specific prompts for additional details
   const getCategoryPrompts = (category: string): { placeholder: string; examples: string[] } => {
@@ -139,6 +150,84 @@ export default function SmartPricingForm({
   };
 
   const categoryPrompts = getCategoryPrompts(category);
+
+  // Get category-specific options
+  const getCategoryOptions = (category: string) => {
+    const categoryLower = category.toLowerCase();
+    
+    if (categoryLower.includes('phone') || categoryLower.includes('mobile') || categoryLower.includes('smartphone')) {
+      return {
+        conditions: ['Excellent', 'Very Good', 'Good', 'Fair'],
+        storage: ['64GB', '128GB', '256GB', '512GB', '1TB'],
+        ram: ['4GB', '6GB', '8GB', '12GB', '16GB'],
+        showStorage: true,
+        showRAM: true,
+        showYear: false,
+        showMileage: false
+      };
+    }
+    
+    if (categoryLower.includes('laptop') || categoryLower.includes('computer') || categoryLower.includes('macbook')) {
+      return {
+        conditions: ['Excellent', 'Very Good', 'Good', 'Fair'],
+        storage: ['256GB SSD', '512GB SSD', '1TB SSD', '2TB SSD'],
+        ram: ['8GB', '16GB', '32GB', '64GB'],
+        showStorage: true,
+        showRAM: true,
+        showYear: false,
+        showMileage: false
+      };
+    }
+    
+    if (categoryLower.includes('car') || categoryLower.includes('vehicle') || categoryLower.includes('auto')) {
+      return {
+        conditions: ['Excellent', 'Very Good', 'Good', 'Fair'],
+        years: ['2024', '2023', '2022', '2021', '2020', '2019', '2018', '2017'],
+        mileage: ['Under 10,000 km', '10,000-25,000 km', '25,000-50,000 km', '50,000-75,000 km', '75,000+ km'],
+        showStorage: false,
+        showRAM: false,
+        showYear: true,
+        showMileage: true
+      };
+    }
+    
+    // Default for general items
+    return {
+      conditions: ['Excellent', 'Very Good', 'Good', 'Fair'],
+      showStorage: false,
+      showRAM: false,
+      showYear: false,
+      showMileage: false
+    };
+  };
+
+  const categoryOptions = getCategoryOptions(category);
+
+  // Auto-update description based on selected details
+  const updateDescriptionFromDetails = () => {
+    const details = [];
+    
+    if (selectedCondition) details.push(`Condition: ${selectedCondition}`);
+    if (selectedStorage) details.push(`Storage: ${selectedStorage}`);
+    if (selectedRAM) details.push(`RAM: ${selectedRAM}`);
+    if (selectedYear) details.push(`Year: ${selectedYear}`);
+    if (selectedMileage) details.push(`Mileage: ${selectedMileage}`);
+    
+    if (details.length > 0) {
+      const baseDescription = originalDescription || '';
+      const detailsText = details.join(', ');
+      const updatedDescription = baseDescription 
+        ? `${baseDescription}\n\nProduct Details: ${detailsText}`
+        : `Product Details: ${detailsText}`;
+      
+      onDescriptionUpdate?.(updatedDescription);
+    }
+  };
+
+  // Update description whenever details change
+  React.useEffect(() => {
+    updateDescriptionFromDetails();
+  }, [selectedCondition, selectedStorage, selectedRAM, selectedYear, selectedMileage]);
 
   // Simple pricing calculation
   const pricingMutation = useMutation({
@@ -267,42 +356,137 @@ export default function SmartPricingForm({
           </div>
         </div>
 
-        {/* Category-adaptive Extra info */}
-        <div>
-          <Label htmlFor="extraInfo" className="flex items-center gap-2">
-            Additional Details
-            {detectedSpecs && <Badge variant="secondary" className="text-xs">Auto-detected</Badge>}
-          </Label>
-          <Textarea
-            id="extraInfo"
-            placeholder={categoryPrompts.placeholder}
-            value={extraInfo}
-            className={detectedSpecs ? "border-blue-300 bg-blue-50" : ""}
-            rows={3}
-            onChange={(e) => setExtraInfo(e.target.value)}
-          />
+        {/* Structured Product Details */}
+        <div className="space-y-4">
+          <Label className="text-base font-medium text-slate-700">Product Details</Label>
           
-          {/* Category-specific suggestions */}
-          <div className="mt-2">
-            <div className="text-xs text-slate-500 mb-2">💡 Helpful for {category} pricing:</div>
-            <div className="flex flex-wrap gap-1">
-              {categoryPrompts.examples.slice(0, 4).map((example, index) => (
+          {/* Condition Selection */}
+          <div>
+            <Label className="text-sm font-medium text-slate-600 mb-2 block">Condition</Label>
+            <div className="flex flex-wrap gap-2">
+              {categoryOptions.conditions.map((condition) => (
                 <button
-                  key={index}
+                  key={condition}
                   type="button"
-                  onClick={() => {
-                    const currentInfo = extraInfo.trim();
-                    const newInfo = currentInfo 
-                      ? `${currentInfo}, ${example.toLowerCase()}`
-                      : example;
-                    setExtraInfo(newInfo);
-                  }}
-                  className="text-xs px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded border text-slate-600 hover:text-slate-800 transition-colors"
+                  onClick={() => setSelectedCondition(condition === selectedCondition ? '' : condition)}
+                  className={`px-3 py-2 rounded-lg border text-sm font-medium transition-colors ${
+                    selectedCondition === condition
+                      ? 'bg-blue-500 text-white border-blue-500'
+                      : 'bg-white text-slate-700 border-slate-300 hover:border-blue-300 hover:bg-blue-50'
+                  }`}
                 >
-                  + {example}
+                  {condition}
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Storage Selection */}
+          {categoryOptions.showStorage && (
+            <div>
+              <Label className="text-sm font-medium text-slate-600 mb-2 block">Storage</Label>
+              <div className="flex flex-wrap gap-2">
+                {categoryOptions.storage?.map((storage) => (
+                  <button
+                    key={storage}
+                    type="button"
+                    onClick={() => setSelectedStorage(storage === selectedStorage ? '' : storage)}
+                    className={`px-3 py-2 rounded-lg border text-sm transition-colors ${
+                      selectedStorage === storage
+                        ? 'bg-green-500 text-white border-green-500'
+                        : 'bg-white text-slate-700 border-slate-300 hover:border-green-300 hover:bg-green-50'
+                    }`}
+                  >
+                    {storage}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* RAM Selection */}
+          {categoryOptions.showRAM && (
+            <div>
+              <Label className="text-sm font-medium text-slate-600 mb-2 block">RAM</Label>
+              <div className="flex flex-wrap gap-2">
+                {categoryOptions.ram?.map((ram) => (
+                  <button
+                    key={ram}
+                    type="button"
+                    onClick={() => setSelectedRAM(ram === selectedRAM ? '' : ram)}
+                    className={`px-3 py-2 rounded-lg border text-sm transition-colors ${
+                      selectedRAM === ram
+                        ? 'bg-purple-500 text-white border-purple-500'
+                        : 'bg-white text-slate-700 border-slate-300 hover:border-purple-300 hover:bg-purple-50'
+                    }`}
+                  >
+                    {ram}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Year Selection */}
+          {categoryOptions.showYear && (
+            <div>
+              <Label className="text-sm font-medium text-slate-600 mb-2 block">Year</Label>
+              <div className="flex flex-wrap gap-2">
+                {categoryOptions.years?.map((year) => (
+                  <button
+                    key={year}
+                    type="button"
+                    onClick={() => setSelectedYear(year === selectedYear ? '' : year)}
+                    className={`px-3 py-2 rounded-lg border text-sm transition-colors ${
+                      selectedYear === year
+                        ? 'bg-orange-500 text-white border-orange-500'
+                        : 'bg-white text-slate-700 border-slate-300 hover:border-orange-300 hover:bg-orange-50'
+                    }`}
+                  >
+                    {year}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Mileage Selection */}
+          {categoryOptions.showMileage && (
+            <div>
+              <Label className="text-sm font-medium text-slate-600 mb-2 block">Mileage</Label>
+              <div className="flex flex-wrap gap-2">
+                {categoryOptions.mileage?.map((mileage) => (
+                  <button
+                    key={mileage}
+                    type="button"
+                    onClick={() => setSelectedMileage(mileage === selectedMileage ? '' : mileage)}
+                    className={`px-3 py-2 rounded-lg border text-sm transition-colors ${
+                      selectedMileage === mileage
+                        ? 'bg-red-500 text-white border-red-500'
+                        : 'bg-white text-slate-700 border-slate-300 hover:border-red-300 hover:bg-red-50'
+                    }`}
+                  >
+                    {mileage}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Additional Notes */}
+          <div>
+            <Label htmlFor="extraInfo" className="flex items-center gap-2">
+              Additional Notes
+              {detectedSpecs && <Badge variant="secondary" className="text-xs">Auto-detected</Badge>}
+            </Label>
+            <Textarea
+              id="extraInfo"
+              placeholder="Any other important details (warranty, accessories, etc.)..."
+              value={extraInfo}
+              className={detectedSpecs ? "border-blue-300 bg-blue-50" : ""}
+              rows={2}
+              onChange={(e) => setExtraInfo(e.target.value)}
+            />
           </div>
         </div>
 

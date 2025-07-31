@@ -447,6 +447,10 @@ export default function ImageAutoListing() {
                     console.warn('Received invalid price from SmartPricingForm:', newPrice);
                   }
                 }}
+                onDescriptionUpdate={(newDescription) => {
+                  setDescription(newDescription);
+                }}
+                originalDescription={description}
                 className="mt-4"
                 detectedBrand={classificationResult.brand}
                 detectedModel={classificationResult.model}
