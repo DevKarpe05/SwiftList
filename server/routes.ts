@@ -234,7 +234,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         maxPrice: Math.round(Number(result.suggestedPrice || 0) * 1.08),   // 8% above for max cash
         
         // Confidence and transparency
-        confidence: (result.confidence || 0) > 0.8 ? 'green' : (result.confidence || 0) > 0.6 ? 'amber' : 'red',
+        confidence: (Number(result.confidence) || 0) > 0.8 ? 'green' : (Number(result.confidence) || 0) > 0.6 ? 'amber' : 'red',
         confidenceScore: result.confidence,
         
         // Applied factors for transparency
@@ -248,7 +248,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         // Recommendations
         recommendedStrategy: 'balanced' as const,
-        sellingTimeEstimate: (result.confidence || 0) > 0.8 ? '3-7 days' : '1-2 weeks',
+        sellingTimeEstimate: (Number(result.confidence) || 0) > 0.8 ? '3-7 days' : '1-2 weeks',
         
         // Backward compatibility
         finalPrice: Number(result.suggestedPrice || 0), 

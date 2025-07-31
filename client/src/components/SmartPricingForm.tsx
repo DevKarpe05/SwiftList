@@ -339,11 +339,12 @@ export default function SmartPricingForm({
     }
     
     // Category-specific selling points
-    if (category.toLowerCase().includes('phone')) {
+    const categoryStr = String(category).toLowerCase();
+    if (categoryStr.includes('phone')) {
       description += `Perfect daily driver that won't let you down. `;
-    } else if (category.toLowerCase().includes('laptop')) {
+    } else if (categoryStr.includes('laptop')) {
       description += `Ready for work, gaming, or whatever you throw at it. `;
-    } else if (category.toLowerCase().includes('car')) {
+    } else if (categoryStr.includes('car')) {
       description += `Well-maintained and ready for many more miles. `;
     }
     
