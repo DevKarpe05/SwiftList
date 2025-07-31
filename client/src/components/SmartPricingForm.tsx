@@ -46,6 +46,10 @@ interface SmartPricingFormProps {
   aiConfidence: number;
   onPriceUpdate: (price: number, confidence: number) => void;
   className?: string;
+  // Auto-detected product info that will populate the form
+  detectedBrand?: string;
+  detectedModel?: string;
+  detectedSpecs?: string;
 }
 
 export default function SmartPricingForm({
@@ -55,9 +59,15 @@ export default function SmartPricingForm({
   aiConfidence,
   onPriceUpdate,
   className = "",
+  detectedBrand = "",
+  detectedModel = "",
+  detectedSpecs = "",
 }: SmartPricingFormProps) {
-  const [userAttributes, setUserAttributes] = useState<Record<string, string | number>>({});
-  const [extraInfo, setExtraInfo] = useState("");
+  const [userAttributes, setUserAttributes] = useState<Record<string, string | number>>({
+    brand: detectedBrand,
+    model: detectedModel,
+  });
+  const [extraInfo, setExtraInfo] = useState(detectedSpecs);
   const [pricingResult, setPricingResult] = useState<SmartPricingResult | null>(null);
   const { toast } = useToast();
 
@@ -98,6 +108,20 @@ export default function SmartPricingForm({
       });
     },
   });
+
+  // Auto-populate form when detected info becomes available
+  useEffect(() => {
+    if (detectedBrand || detectedModel || detectedSpecs) {
+      setUserAttributes(prev => ({
+        ...prev,
+        brand: detectedBrand || prev.brand,
+        model: detectedModel || prev.model,
+      }));
+      if (detectedSpecs) {
+        setExtraInfo(detectedSpecs);
+      }
+    }
+  }, [detectedBrand, detectedModel, detectedSpecs]);
 
   // Only recalculate pricing when user provides meaningful additional information
   useEffect(() => {
@@ -144,35 +168,47 @@ export default function SmartPricingForm({
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        {/* Simple Brand/Model inputs */}
+        {/* Auto-populated Brand/Model inputs */}
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <Label htmlFor="brand">Brand (Optional)</Label>
+            <Label htmlFor="brand" className="flex items-center gap-2">
+              Brand
+              {detectedBrand && <Badge variant="secondary" className="text-xs">Auto-detected</Badge>}
+            </Label>
             <Input
               id="brand"
               placeholder="e.g. Apple, Samsung"
               value={userAttributes.brand || ''}
               onChange={(e) => handleAttributeChange('brand', e.target.value)}
+              className={detectedBrand ? "border-blue-300 bg-blue-50" : ""}
             />
           </div>
           <div>
-            <Label htmlFor="model">Model (Optional)</Label>
+            <Label htmlFor="model" className="flex items-center gap-2">
+              Model
+              {detectedModel && <Badge variant="secondary" className="text-xs">Auto-detected</Badge>}
+            </Label>
             <Input
               id="model"
               placeholder="e.g. iPhone 13, Galaxy S23"
               value={userAttributes.model || ''}
               onChange={(e) => handleAttributeChange('model', e.target.value)}
+              className={detectedModel ? "border-blue-300 bg-blue-50" : ""}
             />
           </div>
         </div>
 
-        {/* Extra info */}
+        {/* Auto-populated Extra info */}
         <div>
-          <Label htmlFor="extraInfo">Additional Details (Optional)</Label>
+          <Label htmlFor="extraInfo" className="flex items-center gap-2">
+            Additional Details
+            {detectedSpecs && <Badge variant="secondary" className="text-xs">Auto-detected</Badge>}
+          </Label>
           <Textarea
             id="extraInfo"
             placeholder="Add specific details to refine pricing (e.g., warranty, condition notes, accessories)..."
             value={extraInfo}
+            className={detectedSpecs ? "border-blue-300 bg-blue-50" : ""}
             onChange={(e) => setExtraInfo(e.target.value)}
           />
           <p className="text-xs text-slate-500 mt-1">
