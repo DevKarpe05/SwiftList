@@ -114,16 +114,18 @@ ANALYSIS REQUIREMENTS:
    - Median: Current market price for ~7 day sales
    - Max: 5-10% above median for patient sellers (2-3 weeks)
 
-6. LISTING CONTENT:
+6. COMPELLING LISTING CONTENT:
    - Generate exactly 3-4 catchy title variations ≤ 55 chars each
-   - Write one compelling description ≤ 400 chars in friendly English
+   - Write ONE AMAZING description ≤ 400 chars that SELLS the product
+   - Use emotional triggers, urgency, and benefits (not just features)
+   - Sound like a real person selling their prized possession
    - Include category classification
    - Provide confidence score (0-1) for product identification and pricing accuracy
 
 OUTPUT FORMAT (JSON only):
 {
   "titleOptions": ["Brand Model Condition", "Brand Model Feature", "Category Brand Good", "Type Brand Specs"],
-  "description": "Detailed product description with key features, condition notes, and selling points. Max 400 characters.",
+  "description": "🌟 Amazing [Product] in [condition]! This beauty has been my pride & joy but time to upgrade. [Key specs]. Perfect for [use case]. Selling because [reason]. [Urgency]. Cash preferred! 📱",
   "price": 25000,
   "category": "electronics",
   "confidence": 0.85,
@@ -133,6 +135,14 @@ OUTPUT FORMAT (JSON only):
   "medianPrice": 25000,
   "maxPrice": 27000
 }
+
+DESCRIPTION WRITING RULES:
+- Start with emoji + emotional hook ("🌟 Amazing", "💎 Pristine", "🔥 Hot deal")
+- Use first person ("my", "I'm selling", "I've loved this")
+- Include 2-3 key specs/benefits in natural language
+- Add genuine selling reason ("upgraded", "moving abroad", "need cash")
+- Create urgency ("won't last long", "first to see will buy", "serious buyers only")
+- End with contact preference ("Cash preferred! 📱", "WhatsApp for quick response!")
 
 PRICING METHODOLOGY:
 1. Identify the EXACT product model, variant, and specifications

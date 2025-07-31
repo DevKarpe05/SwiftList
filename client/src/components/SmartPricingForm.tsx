@@ -236,61 +236,128 @@ export default function SmartPricingForm({
     const brand = userAttributes.brand || '';
     const model = userAttributes.model || '';
     const additionalNotes = extraInfo.trim();
+    const category = userAttributes.category || 'general';
     
-    // Build first-person seller description
+    // Create compelling, human-like seller copy
     let description = '';
     
-    // Opening line
+    // Dynamic opening based on product type and condition
     if (brand && model) {
-      description += `I'm selling my ${brand} ${model}. `;
-    } else if (brand) {
-      description += `I'm selling my ${brand} device. `;
+      if (selectedCondition === 'Excellent') {
+        description += `🌟 Selling my pristine ${brand} ${model} - this beauty has been my pride and joy! `;
+      } else if (selectedCondition === 'Very Good') {
+        description += `📱 Time to let go of my trusty ${brand} ${model}. It's been fantastic but I've upgraded! `;
+      } else if (selectedCondition === 'Good') {
+        description += `💯 My reliable ${brand} ${model} is looking for a new home. Still works perfectly! `;
+      } else {
+        description += `🔥 Great deal on my ${brand} ${model} - perfect for someone who wants quality at a steal! `;
+      }
     } else {
-      description += `I'm selling this item. `;
+      description += `🚀 Amazing opportunity to own this fantastic item! `;
     }
     
-    // Condition statement
+    // Condition-specific selling points
     if (selectedCondition) {
       const conditionText = selectedCondition.toLowerCase();
       if (conditionText === 'excellent') {
-        description += `It's in excellent condition - barely used and well-maintained. `;
+        description += `Honestly, it looks almost brand new - I've babied this thing! No scratches, dents, or issues whatsoever. `;
       } else if (conditionText === 'very good') {
-        description += `It's in very good condition with minimal signs of use. `;
+        description += `Shows very minimal wear from careful use. You'd be hard-pressed to find any flaws! `;
       } else if (conditionText === 'good') {
-        description += `It's in good working condition with some minor wear. `;
+        description += `Has some character marks but nothing that affects performance. Still looks great! `;
       } else if (conditionText === 'fair') {
-        description += `It's in fair condition but still functions perfectly. `;
+        description += `Shows honest wear but runs like a champ. Perfect if you care more about function than looks! `;
       }
     }
     
-    // Technical specifications
+    // Build compelling specs section
     const specs = [];
-    if (selectedStorage) specs.push(selectedStorage);
-    if (selectedRAM) specs.push(selectedRAM);
-    if (selectedYear) specs.push(`${selectedYear} model`);
-    if (selectedMileage) specs.push(selectedMileage);
+    const specDetails = [];
     
-    // Add custom specifications
+    if (selectedStorage) {
+      specs.push(selectedStorage);
+      if (selectedStorage.includes('512GB') || selectedStorage.includes('1TB')) {
+        specDetails.push('tons of storage space');
+      } else if (selectedStorage.includes('256GB')) {
+        specDetails.push('plenty of room for all your files');
+      }
+    }
+    
+    if (selectedRAM) {
+      specs.push(selectedRAM);
+      if (selectedRAM.includes('16GB') || selectedRAM.includes('32GB')) {
+        specDetails.push('lightning-fast multitasking');
+      } else if (selectedRAM.includes('8GB')) {
+        specDetails.push('smooth performance');
+      }
+    }
+    
+    if (selectedYear) {
+      specs.push(`${selectedYear} model`);
+      const year = parseInt(selectedYear);
+      if (year >= 2023) {
+        specDetails.push('still under warranty period');
+      } else if (year >= 2021) {
+        specDetails.push('recent model with modern features');
+      }
+    }
+    
+    if (selectedMileage) {
+      specs.push(selectedMileage);
+      if (selectedMileage.includes('Under')) {
+        specDetails.push('barely broken in');
+      }
+    }
+    
+    // Add custom specifications with sales flair
     Object.entries(specifications).forEach(([key, value]) => {
       if (value.trim()) {
         const specOption = categoryOptions.specifications?.find(spec => spec.key === key);
         if (specOption) {
+          if (key === 'battery' && value.includes('100%')) {
+            specDetails.push('battery health is perfect');
+          } else if (key === 'processor' && value.includes('M1')) {
+            specDetails.push('Apple Silicon performance');
+          } else if (key === 'fuel' && value === 'Petrol') {
+            specDetails.push('reliable petrol engine');
+          }
           specs.push(`${specOption.label}: ${value}`);
         }
       }
     });
     
+    // Write specs in engaging way
     if (specs.length > 0) {
-      description += `Key specs: ${specs.join(', ')}. `;
+      if (specDetails.length > 0) {
+        description += `What makes this special? ${specs.join(' • ')} - that means ${specDetails.join(' and ')}! `;
+      } else {
+        description += `Here's what you're getting: ${specs.join(' • ')}. `;
+      }
     }
     
-    // Additional details
+    // Category-specific selling points
+    if (category.toLowerCase().includes('phone')) {
+      description += `Perfect daily driver that won't let you down. `;
+    } else if (category.toLowerCase().includes('laptop')) {
+      description += `Ready for work, gaming, or whatever you throw at it. `;
+    } else if (category.toLowerCase().includes('car')) {
+      description += `Well-maintained and ready for many more miles. `;
+    }
+    
+    // Additional details with sales spin
     if (additionalNotes) {
-      description += `Additional details: ${additionalNotes}. `;
+      description += `Bonus: ${additionalNotes}. `;
     }
     
-    // Closing
-    description += `Feel free to contact me for any questions or to arrange viewing!`;
+    // Strong closing with urgency
+    const closings = [
+      `Serious buyers only - this won't last long at this price! 💬 Message me to arrange viewing.`,
+      `Price is firm but fair. First to see it will buy it! 📞 Call/text for quick response.`,
+      `Ready to sell fast to the right buyer. Cash preferred! 🤝 Let's make a deal.`,
+      `Genuine reason for sale. No time-wasters please! 📱 WhatsApp for instant reply.`
+    ];
+    
+    description += closings[Math.floor(Math.random() * closings.length)];
     
     onDescriptionUpdate?.(description);
   };
