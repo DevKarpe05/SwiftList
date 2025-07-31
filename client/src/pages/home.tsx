@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import Navigation from "@/components/Navigation";
-import ImageAutoListing from "@/components/ImageAutoListing";
+import ImageAutoListingFixed from "@/components/ImageAutoListingFixed";
 import ListingsDashboard from "@/components/ListingsDashboard";
 import StatsOverview from "@/components/StatsOverview";
 import CopyExamples from "@/components/CopyExamples";
@@ -65,7 +65,7 @@ export default function Home() {
             </p>
           </div>
           
-          <ImageAutoListing />
+          <ImageAutoListingFixed />
         </section>
 
         {/* Copy Examples */}
