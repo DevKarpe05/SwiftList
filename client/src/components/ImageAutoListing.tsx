@@ -27,6 +27,13 @@ interface ClassificationResult {
   imageUrl: string;
   additionalImages?: string[];
   confidence: number;
+  // Auto-detected details
+  brand?: string;
+  model?: string;
+  // Instant pricing tiers
+  quickPrice?: number;
+  medianPrice?: number;
+  maxPrice?: number;
 }
 
 export default function ImageAutoListing() {
@@ -379,6 +386,81 @@ export default function ImageAutoListing() {
                   </div>
                 </RadioGroup>
               </div>
+
+              {/* Auto-detected Product Details */}
+              {(classificationResult.brand || classificationResult.model) && (
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                  <h4 className="text-sm font-medium text-blue-900 mb-2">Auto-Detected Product</h4>
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    {classificationResult.brand && (
+                      <div>
+                        <span className="text-blue-700 font-medium">Brand:</span>
+                        <span className="ml-2 text-blue-900">{classificationResult.brand}</span>
+                      </div>
+                    )}
+                    {classificationResult.model && (
+                      <div>
+                        <span className="text-blue-700 font-medium">Model:</span>
+                        <span className="ml-2 text-blue-900">{classificationResult.model}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Instant Pricing Tiers */}
+              {(classificationResult.quickPrice || classificationResult.medianPrice || classificationResult.maxPrice) && (
+                <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4">
+                  <h4 className="text-sm font-medium text-emerald-900 mb-3">Instant Pricing Suggestions</h4>
+                  <div className="grid grid-cols-3 gap-3">
+                    {classificationResult.quickPrice && (
+                      <div className="text-center">
+                        <div className="text-xs text-emerald-700 font-medium mb-1">Quick Sale</div>
+                        <div className="text-lg font-bold text-emerald-900">₹{classificationResult.quickPrice.toLocaleString()}</div>
+                        <div className="text-xs text-emerald-600">1-2 days</div>
+                        <Button 
+                          size="sm" 
+                          variant="outline" 
+                          className="mt-2 text-xs border-emerald-300 text-emerald-700 hover:bg-emerald-100"
+                          onClick={() => setPrice(classificationResult.quickPrice?.toString() || '')}
+                        >
+                          Use This
+                        </Button>
+                      </div>
+                    )}
+                    {classificationResult.medianPrice && (
+                      <div className="text-center">
+                        <div className="text-xs text-emerald-700 font-medium mb-1">Recommended</div>
+                        <div className="text-lg font-bold text-emerald-900">₹{classificationResult.medianPrice.toLocaleString()}</div>
+                        <div className="text-xs text-emerald-600">~7 days</div>
+                        <Button 
+                          size="sm" 
+                          variant="outline" 
+                          className="mt-2 text-xs border-emerald-300 text-emerald-700 hover:bg-emerald-100"
+                          onClick={() => setPrice(classificationResult.medianPrice?.toString() || '')}
+                        >
+                          Use This
+                        </Button>
+                      </div>
+                    )}
+                    {classificationResult.maxPrice && (
+                      <div className="text-center">
+                        <div className="text-xs text-emerald-700 font-medium mb-1">Max Value</div>
+                        <div className="text-lg font-bold text-emerald-900">₹{classificationResult.maxPrice.toLocaleString()}</div>
+                        <div className="text-xs text-emerald-600">2-3 weeks</div>
+                        <Button 
+                          size="sm" 
+                          variant="outline" 
+                          className="mt-2 text-xs border-emerald-300 text-emerald-700 hover:bg-emerald-100"
+                          onClick={() => setPrice(classificationResult.maxPrice?.toString() || '')}
+                        >
+                          Use This
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* Description */}
               <div>

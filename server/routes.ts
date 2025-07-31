@@ -117,6 +117,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         imageUrl: imageUrls[0], // Primary image URL
         additionalImages: imageUrls.slice(1), // Additional image URLs
         confidence: analysis.confidence,
+        // Auto-detected details
+        brand: analysis.brand,
+        model: analysis.model,
+        // Instant pricing tiers
+        quickPrice: analysis.quickPrice,
+        medianPrice: analysis.medianPrice,
+        maxPrice: analysis.maxPrice,
       });
     } catch (error) {
       console.error("Classification error:", error);
@@ -145,12 +152,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Format response to match expected interface
       const response = {
         // Three pricing strategies based on the suggested price
-        quickPrice: Math.round(result.suggestedPrice * 0.92), // 8% below for quick sale
-        medianPrice: result.suggestedPrice,                   // Main suggested price
-        maxPrice: Math.round(result.suggestedPrice * 1.08),   // 8% above for max cash
+        quickPrice: Math.round((result.suggestedPrice || 0) * 0.92), // 8% below for quick sale
+        medianPrice: result.suggestedPrice || 0,                   // Main suggested price
+        maxPrice: Math.round((result.suggestedPrice || 0) * 1.08),   // 8% above for max cash
         
         // Confidence and transparency
-        confidence: result.confidence > 0.8 ? 'green' : result.confidence > 0.6 ? 'amber' : 'red',
+        confidence: (result.confidence || 0) > 0.8 ? 'green' : (result.confidence || 0) > 0.6 ? 'amber' : 'red',
         confidenceScore: result.confidence,
         
         // Applied factors for transparency
@@ -164,10 +171,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         // Recommendations
         recommendedStrategy: 'balanced' as const,
-        sellingTimeEstimate: result.confidence > 0.8 ? '3-7 days' : '1-2 weeks',
+        sellingTimeEstimate: (result.confidence || 0) > 0.8 ? '3-7 days' : '1-2 weeks',
         
         // Backward compatibility
-        finalPrice: result.suggestedPrice, 
+        finalPrice: result.suggestedPrice || 0, 
         priceRange: result.priceRange,
         missingCriticalAttributes: [],
         needsUserInput: false,

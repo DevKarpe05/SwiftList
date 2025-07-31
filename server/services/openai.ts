@@ -14,6 +14,13 @@ const aiAnalysisSchema = z.object({
   category: z.string(),
   confidence: z.number().min(0).max(1),
   condition: z.enum(['new', 'like-new', 'good', 'fair', 'needs-repair']).optional(),
+  // Auto-detected product details
+  brand: z.string().optional(),
+  model: z.string().optional(),
+  // Instant pricing suggestions
+  quickPrice: z.number().positive().optional(),
+  medianPrice: z.number().positive().optional(),
+  maxPrice: z.number().positive().optional(),
 });
 
 export class CopyService {
@@ -64,7 +71,15 @@ ANALYSIS REQUIREMENTS:
    - Fair: Price at lower end of current market range
    - Needs-repair: Price below current market floor
 
-5. LISTING CONTENT:
+5. AUTO-DETECTION & INSTANT PRICING:
+   - Extract brand and model automatically if clearly visible
+   - Provide three-tier instant pricing: quickPrice (fast sale), medianPrice (recommended), maxPrice (patient seller)
+   - Base all prices on current marketplace comparables
+   - Quick: 8-12% below median for 1-2 day sales
+   - Median: Current market price for ~7 day sales
+   - Max: 5-10% above median for patient sellers (2-3 weeks)
+
+6. LISTING CONTENT:
    - Generate exactly 3-4 catchy title variations ≤ 55 chars each
    - Write one compelling description ≤ 400 chars in friendly English
    - Include category classification
@@ -76,7 +91,12 @@ OUTPUT FORMAT (JSON only):
   "description": "Detailed product description with key features, condition notes, and selling points. Max 400 characters.",
   "price": 25000,
   "category": "electronics",
-  "confidence": 0.85
+  "confidence": 0.85,
+  "brand": "Apple",
+  "model": "iPhone 13 128GB",
+  "quickPrice": 23000,
+  "medianPrice": 25000,
+  "maxPrice": 27000
 }
 
 PRICING METHODOLOGY:

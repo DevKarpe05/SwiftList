@@ -118,4 +118,11 @@ export type AutoCopy = {
   price: number;
   category: string;
   confidence: number;
+  // Auto-detected product details
+  brand?: string;
+  model?: string;
+  // Instant pricing tiers
+  quickPrice?: number;
+  medianPrice?: number;
+  maxPrice?: number;
 };
