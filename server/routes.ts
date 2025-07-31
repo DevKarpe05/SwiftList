@@ -728,6 +728,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Add testing routes for real-world validation
+  try {
+    const { testingRoutes } = await import("./routes/testing");
+    app.use('/api/testing', testingRoutes);
+    console.log('✓ Testing routes loaded successfully');
+  } catch (error) {
+    console.warn('Testing routes not available:', error);
+  }
+
   const httpServer = createServer(app);
   return httpServer;
 }
