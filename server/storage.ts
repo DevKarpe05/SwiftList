@@ -33,8 +33,10 @@ export interface IStorage {
   updateListingStatus(
     listingId: string, 
     platform: 'olx' | 'quikr', 
-    status: 'pending' | 'posted' | 'failed',
-    url?: string
+    status: 'pending' | 'posted' | 'failed' | 'pending_human',
+    url?: string,
+    failureCode?: string,
+    failureReason?: string
   ): Promise<void>;
 
   // Stats operations
@@ -147,17 +149,35 @@ export class DatabaseStorage implements IStorage {
   async updateListingStatus(
     listingId: string, 
     platform: 'olx' | 'quikr', 
-    status: 'pending' | 'posted' | 'failed',
-    url?: string
+    status: 'pending' | 'posted' | 'failed' | 'pending_human',
+    url?: string,
+    failureCode?: string,
+    failureReason?: string
   ): Promise<void> {
     const updates: any = {};
     
     if (platform === 'olx') {
       updates.olxStatus = status;
       if (url) updates.olxUrl = url;
+      if (failureCode) updates.olxFailureCode = failureCode;
+      if (failureReason) updates.olxFailureReason = failureReason;
+      // Increment attempt counter
+      const listing = await db.select().from(listings).where(eq(listings.id, listingId));
+      if (listing[0]) {
+        updates.olxAttempts = (listing[0].olxAttempts || 0) + 1;
+        updates.olxLastAttempt = new Date();
+      }
     } else if (platform === 'quikr') {
       updates.quikrStatus = status;
       if (url) updates.quikrUrl = url;
+      if (failureCode) updates.quikrFailureCode = failureCode;
+      if (failureReason) updates.quikrFailureReason = failureReason;
+      // Increment attempt counter
+      const listing = await db.select().from(listings).where(eq(listings.id, listingId));
+      if (listing[0]) {
+        updates.quikrAttempts = (listing[0].quikrAttempts || 0) + 1;
+        updates.quikrLastAttempt = new Date();
+      }
     }
     
     await db

@@ -7,8 +7,21 @@ export interface PostingBot {
   }): Promise<{ success: boolean; url?: string; failureReason?: string }>;
 }
 
+export type FailureCode = 
+  | 'auth_expired'
+  | 'captcha'
+  | 'captcha_timeout'
+  | 'selector_failed'
+  | 'network_error'
+  | 'posting_rejected'
+  | 'timeout'
+  | 'pending_human'
+  | 'unknown';
+
 export interface BotResult {
   success: boolean;
   url?: string;
+  failureCode?: FailureCode;
   failureReason?: string;
+  requiresHuman?: boolean;
 }

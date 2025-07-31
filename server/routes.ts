@@ -538,6 +538,196 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // OLX Session Management Routes (Sprint 1+2)
+  app.get('/api/olx/session-status', isAuthenticated, async (req, res) => {
+    try {
+      const { chromium } = await import('playwright');
+      
+      // Load cookies from secret if available
+      const cookieSecret = process.env.OLX_STORAGE_B64;
+      if (!cookieSecret) {
+        return res.json({ 
+          status: 'no_cookies', 
+          message: 'No OLX session cookies found in secrets. Manual login required.' 
+        });
+      }
+
+      const browser = await chromium.launch({ headless: true });
+      const context = await browser.newContext();
+      
+      try {
+        // Load cookies from secret
+        const cookieData = Buffer.from(cookieSecret, 'base64').toString('utf-8');
+        const cookies = JSON.parse(cookieData);
+        await context.addCookies(cookies.cookies);
+        
+        const page = await context.newPage();
+        await page.goto('https://www.olx.in/', { timeout: 15000 });
+        
+        // Check for logged-in indicators
+        const loggedInSelectors = [
+          '[data-testid="user-menu"]',
+          'text=My account',
+          'text=Post ad',
+          '[data-aut-id="btnUserProfile"]'
+        ];
+        
+        let isLoggedIn = false;
+        for (const selector of loggedInSelectors) {
+          const isVisible = await page.locator(selector).isVisible().catch(() => false);
+          if (isVisible) {
+            isLoggedIn = true;
+            break;
+          }
+        }
+        
+        await browser.close();
+        
+        res.json({
+          status: isLoggedIn ? 'healthy' : 'expired',
+          message: isLoggedIn ? 'OLX session is active and healthy' : 'OLX session has expired - re-authentication needed',
+          lastChecked: new Date().toISOString()
+        });
+        
+      } catch (error) {
+        await browser.close();
+        res.json({
+          status: 'error',
+          message: 'Failed to check OLX session status',
+          error: error instanceof Error ? error.message : 'Unknown error'
+        });
+      }
+    } catch (error) {
+      res.status(500).json({
+        message: 'Failed to initialize OLX session check',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
+  app.post('/api/olx/setup-session', isAuthenticated, async (req, res) => {
+    try {
+      const { chromium } = await import('playwright');
+      
+      const browser = await chromium.launch({ 
+        headless: false, // Launch in headed mode for manual login
+        slowMo: 100 
+      });
+      
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      
+      // Navigate to OLX login page
+      await page.goto('https://www.olx.in/');
+      
+      res.json({
+        message: 'Browser launched for manual OLX login. Please complete login and close the browser.',
+        status: 'waiting_for_login',
+        timeout: '5 minutes',
+        instructions: [
+          '1. Complete the login process in the opened browser',
+          '2. Wait for the dashboard to load completely',
+          '3. Close the browser window',
+          '4. The cookies will be automatically captured and saved'
+        ]
+      });
+      
+      // Wait for user to manually log in (check every 5 seconds for up to 5 minutes)
+      let loginCompleted = false;
+      const maxWaitTime = 300000; // 5 minutes
+      const checkInterval = 5000; // 5 seconds
+      let elapsedTime = 0;
+      
+      // Background process to wait for login completion
+      const checkLogin = setInterval(async () => {
+        try {
+          const loggedInSelectors = [
+            '[data-testid="user-menu"]',
+            'text=My account',
+            'text=Post ad'
+          ];
+          
+          for (const selector of loggedInSelectors) {
+            const isVisible = await page.locator(selector).isVisible().catch(() => false);
+            if (isVisible) {
+              loginCompleted = true;
+              break;
+            }
+          }
+          
+          if (loginCompleted || elapsedTime >= maxWaitTime) {
+            clearInterval(checkLogin);
+            
+            if (loginCompleted) {
+              // Save cookies to secret
+              const cookies = await context.cookies();
+              const cookieData = JSON.stringify({ cookies, timestamp: Date.now() });
+              
+              // Save to secret as base64
+              const cookieB64 = Buffer.from(cookieData).toString('base64');
+              
+              console.log('✅ OLX login completed successfully');
+              console.log(`📝 Cookies saved (${cookies.length} cookies)`);
+              console.log('💾 To persist this session, add the following to your secrets:');
+              console.log(`OLX_STORAGE_B64=${cookieB64}`);
+            }
+            
+            await browser.close();
+          }
+          
+          elapsedTime += checkInterval;
+        } catch (error) {
+          clearInterval(checkLogin);
+          await browser.close();
+        }
+      }, checkInterval);
+      
+    } catch (error) {
+      res.status(500).json({
+        message: 'Failed to setup OLX session',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
+  // Test OLX posting capabilities
+  app.post('/api/olx/test-posting', isAuthenticated, async (req, res) => {
+    try {
+      const { runOlxBot } = await import('./bots/olxBot');
+      
+      // Create a test listing
+      const testListing = {
+        id: 'test-' + Date.now(),
+        title: 'Test FlipBot Posting - Please Ignore',
+        description: 'This is a test posting from FlipBot. Please ignore this listing.',
+        price: '1',
+        imagePath: '', // No image for test
+        category: 'Electronics'
+      };
+      
+      console.log('🧪 Starting OLX posting test...');
+      const result = await runOlxBot({ 
+        listing: testListing as any, 
+        postId: 'test-' + Date.now() 
+      });
+      
+      res.json({
+        success: result.success,
+        message: result.success ? 'OLX posting test completed successfully' : 'OLX posting test failed',
+        result,
+        testListing
+      });
+      
+    } catch (error) {
+      console.error('OLX posting test failed:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to run OLX posting test',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

@@ -5,6 +5,7 @@ import Navigation from "@/components/Navigation";
 import ImageAutoListing from "@/components/ImageAutoListing";
 import ListingsDashboard from "@/components/ListingsDashboard";
 import StatsOverview from "@/components/StatsOverview";
+import { OlxSessionManager } from "@/components/OlxSessionManager";
 import { isUnauthorizedError } from "@/lib/authUtils";
 
 export default function Home() {
@@ -65,6 +66,11 @@ export default function Home() {
 
         {/* Stats Overview */}
         <StatsOverview />
+
+        {/* OLX Session Management Section */}
+        <section id="olx-session-section" className="mb-12">
+          <OlxSessionManager />
+        </section>
 
         {/* Dashboard Section */}
         <section id="dashboard-section" className="mb-12">
