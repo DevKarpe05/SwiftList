@@ -210,10 +210,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Simple pricing endpoint - using OpenAI
+  // Adaptive pricing endpoint - fully LLM-driven
   app.post('/api/smart-pricing', isAuthenticated, async (req: any, res) => {
     try {
-      const { simplePricingService } = await import('./services/simplePricing');
+      const { adaptivePricingService } = await import('./services/adaptivePricing');
       
       const pricingInput = {
         productName: req.body.productName || 'Unknown Product',
@@ -224,42 +224,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
         additionalInfo: req.body.additionalInfo,
       };
 
-      const result = await simplePricingService.suggestPrice(pricingInput);
+      const result = await adaptivePricingService.suggestPrice(pricingInput);
       
-      // Format response to match expected interface
+      // Return the adaptive pricing result directly
       const response = {
-        // Three pricing strategies based on the suggested price
-        quickPrice: Math.round(Number(result.suggestedPrice || 0) * 0.92), // 8% below for quick sale
-        medianPrice: Number(result.suggestedPrice || 0),                   // Main suggested price
-        maxPrice: Math.round(Number(result.suggestedPrice || 0) * 1.08),   // 8% above for max cash
-        
-        // Confidence and transparency
-        confidence: (Number(result.confidence) || 0) > 0.8 ? 'green' : (Number(result.confidence) || 0) > 0.6 ? 'amber' : 'red',
-        confidenceScore: result.confidence,
-        
-        // Applied factors for transparency
-        appliedFactors: [
-          {
-            factor: 'AI Analysis',
-            impact: 1.0,
-            description: result.reasoning,
-          }
-        ],
-        
-        // Recommendations
-        recommendedStrategy: 'balanced' as const,
-        sellingTimeEstimate: (Number(result.confidence) || 0) > 0.8 ? '3-7 days' : '1-2 weeks',
-        
-        // Backward compatibility
-        finalPrice: Number(result.suggestedPrice || 0), 
-        priceRange: result.priceRange,
+        ...result,
+        // Add some backward compatibility fields
+        suggestedPrice: result.medianPrice,
+        priceRange: {
+          min: result.quickPrice,
+          max: result.maxPrice
+        },
+        reasoning: result.appliedFactors.map(f => f.description).join(', '),
         missingCriticalAttributes: [],
         needsUserInput: false,
+        recommendedStrategy: 'balanced' as const,
+        sellingTimeEstimate: result.confidenceScore > 0.8 ? '3-7 days' : '1-2 weeks',
       };
       
       res.json(response);
     } catch (error) {
-      console.error("Simple pricing error:", error);
+      console.error("Adaptive pricing error:", error);
       res.status(500).json({ 
         message: error instanceof Error ? error.message : "Failed to calculate pricing" 
       });
