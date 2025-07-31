@@ -7,7 +7,7 @@ const openai = new OpenAI({
 export interface SimplePricingInput {
   productName: string;
   category: string;
-  condition: 'new' | 'like-new' | 'good' | 'fair' | 'needs-repair';
+  condition: 'new' | 'like-new' | 'excellent' | 'very good' | 'good' | 'fair' | 'needs-repair';
   brand?: string;
   model?: string;
   additionalInfo?: string;
@@ -45,7 +45,11 @@ export class SimplePricingService {
     // Create deterministic cache key including storage/specs for proper differentiation
     const additionalSpecs = input.additionalInfo || '';
     const specsHash = additionalSpecs.toLowerCase().replace(/[^a-z0-9]/g, '').substring(0, 20);
-    const cacheKey = `${input.brand || 'unknown'}-${input.model || 'unknown'}-${input.condition}-${input.category}-${specsHash}`.toLowerCase().replace(/\s+/g, '-');
+    const normalizedCondition = input.condition.toLowerCase().replace(/\s+/g, '');
+    const cacheKey = `${input.brand || 'unknown'}-${input.model || 'unknown'}-${normalizedCondition}-${input.category}-${specsHash}`.toLowerCase().replace(/\s+/g, '-');
+    
+    // CLEAR CACHE FOR DEBUGGING CONDITION ISSUES
+    this.priceCache.clear();
     
     // Check cache first
     const cached = this.priceCache.get(cacheKey);
@@ -68,6 +72,13 @@ export class SimplePricingService {
     this.lastRequestTime = Date.now();
     
     try {
+      console.log(`💰 STABLE PRICING: {
+  cacheKey: '${cacheKey}',
+  productName: '${input.productName}',
+  condition: '${input.condition}',
+  cached: false
+}`);
+
       const prompt = `You are FlipBot, an expert Indian marketplace pricing analyst.
 
 CONSISTENCY REQUIREMENT: For the EXACT same product (brand+model+condition), you MUST return IDENTICAL prices every time. Use deterministic pricing based on standard market values.
@@ -77,10 +88,12 @@ CACHE KEY: ${cacheKey} (use this to ensure consistency)
 PRODUCT TO ANALYZE:
 - Name: ${input.productName}
 - Category: ${input.category}  
-- Condition: ${input.condition}
+- Condition: ${input.condition} ← CRITICAL: THIS IS THE EXACT CONDITION TO USE
 - Brand: ${input.brand || 'Unknown'}
 - Model: ${input.model || 'Unknown'}
 - Additional Info: ${input.additionalInfo || 'None'}
+
+CONDITION VALIDATION: The condition "${input.condition}" must be respected. DO NOT change or override this condition value.
 
 MANDATORY PRICING DIFFERENTIATION:
 📱 ELECTRONICS: Base prices vary dramatically by specs/age/storage
@@ -105,11 +118,14 @@ STORAGE/RAM/SPECS PREMIUMS (apply to base model price):
 - Bikes: ₹30,000-₹3,00,000 (engine/brand dependent)
 
 CONDITION IMPACT (apply to base market value):
-- New: 90-95% of current retail
-- Like-new: 75-85% of current retail
-- Good: 60-75% of current retail  
-- Fair: 40-55% of current retail
-- Needs-repair: 25-40% of current retail
+- New: 95-100% of current retail (unused)
+- Excellent: 85-95% of current retail (like new, no visible wear)
+- Very Good: 70-85% of current retail (minimal wear, excellent working)
+- Good: 55-70% of current retail (visible wear, fully functional)
+- Fair: 35-55% of current retail (significant wear, some issues)
+- Needs-repair: 20-35% of current retail (major issues, repairs needed)
+
+CRITICAL: Apply condition impact CORRECTLY. "Excellent" must ALWAYS price higher than "Very Good", which must price higher than "Good".
 
 REQUIRED OUTPUT - Three strategic price points:
 - quickPrice: VERY aggressive pricing (15-20% below median) for immediate liquidity within 24-48 hours
