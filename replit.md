@@ -31,7 +31,7 @@ Preferred communication style: Simple, everyday language.
 - **AI-Powered Copy Generation**: Uses OpenAI's GPT-4 Vision for image analysis and GPT-4 for text generation, outputting structured JSON validated by Zod.
 - **Image Processing**: Multer handles uploads (max 10MB, JPEG/PNG/WebP), stored locally and served via Express static middleware. Supports multiple image uploads (up to 5).
 - **Listing Management**: CRUD operations with status tracking (draft, active, pending, archived).
-- **AI-Driven Adaptive Pricing**: Fully AI-driven pricing system using OpenAI GPT-4, analyzing products and determining three-tier pricing strategies (Quick Sale, Balanced, Max Cash) and confidence scoring. This system completely replaces all previous hardcoded pricing ranges and formulas, adapting dynamically based on product details, condition, and market comparables. Includes automatic brand/model detection and instant pricing display.
+- **Pure LLM Pricing with Real Comparables**: Completely algorithm-free pricing system using OpenAI GPT-4 with real marketplace data integration. Fetches actual listings from OLX/Quikr/eBay as comparables, then uses pure LLM analysis for luxury-aware pricing. No depreciation formulas or hardcoded ranges - only AI market expertise with real data. Handles luxury items (Rolex ₹2-15L, premium electronics) with proper valuation.
 - **Marketplace Posting**: Automated headless browser posting (e.g., OLX) with session management, CAPTCHA detection, retry logic (BullMQ queue), and error classification.
 - **Progressive Listing Flow**: A redesigned user experience that guides users step-by-step: Image Upload → AI Recognition → Smart Detail Collection (category-adaptive forms) → Generate Output.
 
