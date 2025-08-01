@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Copy, Share, ExternalLink, Zap, Clock, TrendingUp } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Copy, Share, ExternalLink, Zap, Clock, TrendingUp, Edit3 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface PricingTier {
@@ -37,6 +39,10 @@ export function ListingGeneration({
   onPostToMarketplace 
 }: ListingGenerationProps) {
   const { toast } = useToast();
+  const [selectedPrice, setSelectedPrice] = useState<number | null>(null);
+  const [selectedStrategy, setSelectedStrategy] = useState<string | null>(null);
+  const [showCustomPrice, setShowCustomPrice] = useState(false);
+  const [customPrice, setCustomPrice] = useState("");
 
   const handleCopyText = (text: string, type: string) => {
     navigator.clipboard.writeText(text);
@@ -47,10 +53,30 @@ export function ListingGeneration({
   };
 
   const handleSelectPrice = (price: number, strategy: string) => {
+    setSelectedPrice(price);
+    setSelectedStrategy(strategy);
+    setShowCustomPrice(false);
     toast({
       title: "Price Selected",
       description: `Using ${strategy} strategy: ₹${price.toLocaleString()}`,
     });
+  };
+
+  const handleCustomPrice = () => {
+    setShowCustomPrice(true);
+    setSelectedPrice(null);
+    setSelectedStrategy("Custom");
+  };
+
+  const handleCustomPriceSubmit = () => {
+    const price = parseInt(customPrice.replace(/[^\d]/g, ''));
+    if (price && price > 0) {
+      setSelectedPrice(price);
+      toast({
+        title: "Custom Price Set",
+        description: `Using custom price: ₹${price.toLocaleString()}`,
+      });
+    }
   };
 
   const getConfidenceColor = (confidence: string) => {
@@ -115,7 +141,11 @@ export function ListingGeneration({
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Quick Sale */}
-            <div className="border rounded-lg p-4 hover:bg-muted/50 transition-colors">
+            <div className={`border rounded-lg p-4 transition-all cursor-pointer ${
+              selectedPrice === listingData.pricing.quickPrice && selectedStrategy === "Quick Sale"
+                ? "border-green-500 bg-green-50 ring-2 ring-green-200" 
+                : "border-gray-200 hover:bg-muted/50"
+            }`}>
               <div className="flex items-center gap-2 mb-2">
                 <Zap className="h-5 w-5 text-orange-500" />
                 <h4 className="font-semibold">Quick Sale</h4>
@@ -127,17 +157,21 @@ export function ListingGeneration({
                 Sell within 1-2 days. Price for immediate cash flow.
               </p>
               <Button 
-                variant="outline" 
+                variant={selectedPrice === listingData.pricing.quickPrice && selectedStrategy === "Quick Sale" ? "default" : "outline"}
                 size="sm" 
                 className="w-full"
                 onClick={() => handleSelectPrice(listingData.pricing.quickPrice, "Quick Sale")}
               >
-                Use This Price
+                {selectedPrice === listingData.pricing.quickPrice && selectedStrategy === "Quick Sale" ? "✓ Selected" : "Use This Price"}
               </Button>
             </div>
 
             {/* Recommended */}
-            <div className="border-2 border-green-200 rounded-lg p-4 bg-green-50 hover:bg-green-100 transition-colors">
+            <div className={`border-2 rounded-lg p-4 transition-all cursor-pointer ${
+              selectedPrice === listingData.pricing.medianPrice && selectedStrategy === "Recommended"
+                ? "border-green-500 bg-green-50 ring-2 ring-green-200" 
+                : "border-green-200 bg-green-50 hover:bg-green-100"
+            }`}>
               <div className="flex items-center gap-2 mb-2">
                 <Clock className="h-5 w-5 text-green-500" />
                 <h4 className="font-semibold">Recommended</h4>
@@ -154,12 +188,16 @@ export function ListingGeneration({
                 className="w-full"
                 onClick={() => handleSelectPrice(listingData.pricing.medianPrice, "Recommended")}
               >
-                Use This Price
+                {selectedPrice === listingData.pricing.medianPrice && selectedStrategy === "Recommended" ? "✓ Selected" : "Use This Price"}
               </Button>
             </div>
 
             {/* Maximum Cash */}
-            <div className="border rounded-lg p-4 hover:bg-muted/50 transition-colors">
+            <div className={`border rounded-lg p-4 transition-all cursor-pointer ${
+              selectedPrice === listingData.pricing.maxPrice && selectedStrategy === "Maximum Cash"
+                ? "border-green-500 bg-green-50 ring-2 ring-green-200" 
+                : "border-gray-200 hover:bg-muted/50"
+            }`}>
               <div className="flex items-center gap-2 mb-2">
                 <TrendingUp className="h-5 w-5 text-blue-500" />
                 <h4 className="font-semibold">Maximum Cash</h4>
@@ -171,13 +209,64 @@ export function ListingGeneration({
                 Premium pricing. Be patient, may take 2-3 weeks.
               </p>
               <Button 
-                variant="outline" 
+                variant={selectedPrice === listingData.pricing.maxPrice && selectedStrategy === "Maximum Cash" ? "default" : "outline"}
                 size="sm" 
                 className="w-full"
                 onClick={() => handleSelectPrice(listingData.pricing.maxPrice, "Maximum Cash")}
               >
-                Use This Price
+                {selectedPrice === listingData.pricing.maxPrice && selectedStrategy === "Maximum Cash" ? "✓ Selected" : "Use This Price"}
               </Button>
+            </div>
+          </div>
+
+          {/* Custom Price Option */}
+          <div className="mt-4 pt-4 border-t">
+            <div className={`border rounded-lg p-4 transition-all ${
+              selectedStrategy === "Custom" 
+                ? "border-green-500 bg-green-50 ring-2 ring-green-200" 
+                : "border-gray-200"
+            }`}>
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <Edit3 className="h-5 w-5 text-purple-500" />
+                  <h4 className="font-semibold">Custom Price</h4>
+                </div>
+                {!showCustomPrice && (
+                  <Button variant="outline" size="sm" onClick={handleCustomPrice}>
+                    Set Custom Price
+                  </Button>
+                )}
+              </div>
+              
+              {showCustomPrice && (
+                <div className="flex gap-2">
+                  <div className="flex-1">
+                    <Input
+                      type="text"
+                      placeholder="Enter your price (e.g., 50000)"
+                      value={customPrice}
+                      onChange={(e) => setCustomPrice(e.target.value)}
+                      onKeyPress={(e) => {
+                        if (e.key === 'Enter') {
+                          handleCustomPriceSubmit();
+                        }
+                      }}
+                    />
+                  </div>
+                  <Button onClick={handleCustomPriceSubmit} size="sm">
+                    Set Price
+                  </Button>
+                </div>
+              )}
+              
+              {selectedStrategy === "Custom" && selectedPrice && (
+                <div className="mt-2">
+                  <div className="text-xl font-bold text-purple-600">
+                    ₹{selectedPrice.toLocaleString()}
+                  </div>
+                  <p className="text-sm text-muted-foreground">Custom pricing set</p>
+                </div>
+              )}
             </div>
           </div>
         </CardContent>
