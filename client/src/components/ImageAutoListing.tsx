@@ -3,11 +3,16 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiRequest } from "@/lib/queryClient";
 import { isUnauthorizedError } from "@/lib/authUtils";
-import { CloudUpload, Sparkles, Loader2, Zap } from "lucide-react";
+import { CloudUpload, Sparkles, Save, Rocket, Loader2, Zap } from "lucide-react";
+import SmartPricingForm from "./SmartPricingForm";
 import { ProgressiveListingFlow } from "./ProgressiveListingFlow";
 
 interface TitleSuggestion {
@@ -37,6 +42,10 @@ export default function ImageAutoListing() {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   const [classificationResult, setClassificationResult] = useState<ClassificationResult | null>(null);
+  const [selectedTitle, setSelectedTitle] = useState<string>("");
+  const [customTitle, setCustomTitle] = useState<string>("");
+  const [description, setDescription] = useState<string>("");
+  const [price, setPrice] = useState<string>("");
   const [isDragOver, setIsDragOver] = useState(false);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -60,6 +69,13 @@ export default function ImageAutoListing() {
     onSuccess: (data: ClassificationResult) => {
       console.log('🎯 Classification result:', data);
       setClassificationResult(data);
+      setSelectedTitle('suggestion1');
+      setDescription(data.description);
+      
+      // Use AI price directly - the improved prompt should give realistic prices
+      const aiPrice = parseFloat(data.price) || 0;
+      console.log('💰 AI suggested price:', aiPrice);
+      setPrice(aiPrice.toString());
       
       toast({
         title: `${selectedFiles.length} image${selectedFiles.length > 1 ? 's' : ''} analyzed successfully!`,
