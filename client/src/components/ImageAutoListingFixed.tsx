@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { apiRequest } from "@/lib/queryClient";
 import { CloudUpload, Sparkles, Loader2, RotateCcw } from "lucide-react";
 import { ListingGeneration } from "./ListingGeneration";
+import { DetailCollection } from "./DetailCollection";
 
 interface ClassificationResult {
   suggestions: Array<{
@@ -29,14 +30,15 @@ export default function ImageAutoListingFixed() {
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   const [classificationResult, setClassificationResult] = useState<ClassificationResult | null>(null);
   const [listingData, setListingData] = useState<any>(null);
+  const [showDetailsCollection, setShowDetailsCollection] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
-  const generateListingMutation = useMutation({
+  // Step 1: Image classification mutation
+  const classifyMutation = useMutation({
     mutationFn: async (files: File[]) => {
-      // Step 1: Classify images
       const formData = new FormData();
       formData.append('image', files[0]);
       files.slice(1).forEach((file, index) => {
@@ -44,34 +46,63 @@ export default function ImageAutoListingFixed() {
       });
       formData.append('condition', 'good');
       
-      const classifyResponse = await apiRequest('POST', '/api/classify-image', formData);
-      const classificationData = await classifyResponse.json();
-      
-      // Step 2: Generate listing copy
+      const response = await apiRequest('POST', '/api/classify-image', formData);
+      return response.json();
+    },
+    onSuccess: (data: ClassificationResult) => {
+      console.log('🎯 Classification result:', data);
+      setClassificationResult(data);
+      setShowDetailsCollection(true);
+      toast({
+        title: "Images analyzed successfully!",
+        description: `AI detected ${data.category}. Now add details for better pricing.`,
+      });
+    },
+    onError: (error) => {
+      console.error("Classification failed:", error);
+      toast({
+        title: "Analysis Failed",
+        description: "Unable to analyze images. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Step 2: Complete listing generation with user details
+  const generateListingMutation = useMutation({
+    mutationFn: async (completeData: any) => {
+      // Generate listing copy
       const copyData = {
-        productName: classificationData.suggestions?.[0]?.title || 'Product',
-        category: classificationData.category || 'general',
-        condition: 'good',
-        image_url: classificationData.imageUrl
+        productName: completeData.brand && completeData.model 
+          ? `${completeData.brand} ${completeData.model}`
+          : classificationResult?.suggestions?.[0]?.title || 'Product',
+        category: completeData.category || 'general',
+        condition: completeData.condition || 'good',
+        image_url: classificationResult?.imageUrl
       };
       
       const copyResponse = await apiRequest('POST', '/api/generate-copy', copyData);
       const copyResult = await copyResponse.json();
       
-      // Step 3: Get pricing
+      // Get pricing with additional details
       const pricingData = {
         productName: copyData.productName,
         category: copyData.category,
         condition: copyData.condition,
-        imageUrl: copyData.image_url
+        imageUrl: copyData.image_url,
+        // Include user-provided details for better pricing
+        additionalInfo: completeData.additionalInfo || '',
+        storage: completeData.storage,
+        ram: completeData.ram,
+        year: completeData.year,
+        mileage: completeData.mileage
       };
       
       const pricingResponse = await apiRequest('POST', '/api/smart-pricing', pricingData);
       const pricingResult = await pricingResponse.json();
       
       return {
-        classification: classificationData,
-        title: copyResult.titles?.[0] || classificationData.suggestions?.[0]?.title,
+        title: copyResult.titles?.[0] || copyData.productName,
         description: copyResult.description || 'Great product for sale',
         pricing: {
           quickPrice: pricingResult.quickPrice,
@@ -80,20 +111,21 @@ export default function ImageAutoListingFixed() {
           confidence: pricingResult.confidence || 'amber',
           confidenceScore: pricingResult.confidenceScore || 0.7
         },
-        imageUrl: classificationData.imageUrl,
-        category: classificationData.category,
-        brand: classificationData.brand,
-        model: classificationData.model,
-        condition: 'good'
+        imageUrl: classificationResult?.imageUrl,
+        category: completeData.category,
+        brand: completeData.brand,
+        model: completeData.model,
+        condition: completeData.condition,
+        userDetails: completeData
       };
     },
     onSuccess: (data) => {
       console.log('🎯 Complete listing generated:', data);
       setListingData(data);
-      setClassificationResult(data.classification);
+      setShowDetailsCollection(false);
       toast({
         title: "Listing Generated Successfully!",
-        description: "Your complete listing with pricing is ready.",
+        description: "Your complete listing with enhanced pricing is ready.",
       });
     },
     onError: (error) => {
@@ -163,7 +195,7 @@ export default function ImageAutoListingFixed() {
 
   const handleUpload = () => {
     if (selectedFiles.length > 0) {
-      generateListingMutation.mutate(selectedFiles);
+      classifyMutation.mutate(selectedFiles);
     }
   };
 
@@ -172,6 +204,7 @@ export default function ImageAutoListingFixed() {
     setPreviewUrls([]);
     setClassificationResult(null);
     setListingData(null);
+    setShowDetailsCollection(false);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -179,6 +212,10 @@ export default function ImageAutoListingFixed() {
 
   const handleStartOver = () => {
     clearFiles();
+  };
+
+  const handleDetailsComplete = (completeData: any) => {
+    generateListingMutation.mutate(completeData);
   };
 
   const handlePostToMarketplace = async () => {
@@ -267,19 +304,19 @@ export default function ImageAutoListingFixed() {
             </div>
             <Button
               onClick={handleUpload}
-              disabled={generateListingMutation.isPending}
+              disabled={classifyMutation.isPending}
               className="w-full mt-4"
               size="lg"
             >
-              {generateListingMutation.isPending ? (
+              {classifyMutation.isPending ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Generating Complete Listing...
+                  Analyzing Images...
                 </>
               ) : (
                 <>
                   <Sparkles className="w-4 h-4 mr-2" />
-                  Generate Complete Listing
+                  Analyze & Add Details
                 </>
               )}
             </Button>
@@ -287,7 +324,7 @@ export default function ImageAutoListingFixed() {
         )}
 
         {/* Loading State */}
-        {generateListingMutation.isPending && (
+        {classifyMutation.isPending && (
           <div className="mt-6 p-4 bg-purple-50 rounded-lg">
             <div className="flex items-center space-x-3">
               <div className="flex-1 bg-slate-200 rounded-full h-2">
@@ -304,6 +341,40 @@ export default function ImageAutoListingFixed() {
     </Card>
   );
 
+  // Show details collection step after image analysis
+  if (showDetailsCollection && classificationResult) {
+    return (
+      <div className="max-w-4xl mx-auto space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">Add Product Details</h1>
+            <p className="text-slate-600">Help us generate better pricing with specific details</p>
+          </div>
+          <Button 
+            variant="outline" 
+            onClick={handleStartOver}
+            className="flex items-center gap-2"
+          >
+            <RotateCcw className="h-4 w-4" />
+            Start Over
+          </Button>
+        </div>
+        
+        <DetailCollection
+          recognitionData={{
+            brand: classificationResult.brand,
+            model: classificationResult.model,
+            category: classificationResult.category,
+            condition: 'good',
+            detectedSpecs: classificationResult.suggestions?.[0]?.modelGuess
+          }}
+          onGenerate={handleDetailsComplete}
+          isLoading={generateListingMutation.isPending}
+        />
+      </div>
+    );
+  }
+
   // If we have complete listing data, show the results
   if (listingData) {
     return (
@@ -311,7 +382,7 @@ export default function ImageAutoListingFixed() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-slate-900">Your Perfect Listing</h1>
-            <p className="text-slate-600">Complete with AI-generated copy and smart pricing</p>
+            <p className="text-slate-600">Complete with AI-generated copy and enhanced pricing</p>
           </div>
           <Button 
             variant="outline" 
