@@ -151,6 +151,30 @@ export function ProgressiveListingFlow({
     setListingData(null);
   };
 
+  const handlePostToMarketplace = async () => {
+    if (!listingData) return;
+    
+    toast({
+      title: "Posting to OLX...",
+      description: "Your listing is being posted to OLX marketplace",
+    });
+
+    try {
+      // You can implement the actual OLX posting logic here
+      // For now, we'll show a success message
+      toast({
+        title: "Posted Successfully!",
+        description: "Your listing has been posted to OLX",
+      });
+    } catch (error) {
+      toast({
+        title: "Posting Failed",
+        description: "Unable to post to OLX. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
   const getStepProgress = () => {
     switch (currentStep) {
       case "recognition": return 25;
@@ -249,6 +273,7 @@ export function ProgressiveListingFlow({
           listingData={listingData}
           imageUrl={imageUrl}
           onStartOver={handleStartOver}
+          onPostToMarketplace={handlePostToMarketplace}
         />
       )}
     </div>

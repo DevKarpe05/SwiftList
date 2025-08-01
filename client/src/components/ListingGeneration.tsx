@@ -314,7 +314,11 @@ export function ListingGeneration({
       {/* Action Buttons */}
       <div className="flex flex-col sm:flex-row gap-3 justify-center">
         {onPostToMarketplace && (
-          <Button className="flex items-center gap-2" size="lg">
+          <Button 
+            className="flex items-center gap-2" 
+            size="lg"
+            onClick={onPostToMarketplace}
+          >
             <ExternalLink className="h-4 w-4" />
             Post to OLX
           </Button>
