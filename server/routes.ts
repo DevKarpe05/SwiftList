@@ -199,8 +199,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         maxPrice: result.pricing.maxPrice,
         confidence: result.pricing.confidence,
         confidenceScore: result.modelConfidence,
-        compCount: comps.length,
-        method: 'advanced_comparables',
+        compCount: result.pricing.compCount,
+        spread: result.pricing.spread,
       });
     } catch (error) {
       console.error("Advanced pricing error:", error);
@@ -210,9 +210,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Pure LLM pricing with real marketplace comparables - NO ALGORITHMS
+  // Adaptive pricing endpoint - fully LLM-driven
   app.post('/api/smart-pricing', isAuthenticated, async (req: any, res) => {
     try {
+      const { adaptivePricingService } = await import('./services/adaptivePricing');
+      
       const pricingInput = {
         productName: req.body.productName || 'Unknown Product',
         category: req.body.category || 'general',
@@ -222,52 +224,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
         additionalInfo: req.body.additionalInfo,
       };
 
-      // Step 1: Fetch real marketplace comparables
-      console.log('🔍 Fetching real marketplace comparables...');
-      const { advancedPricingService } = await import('./services/advancedPricing');
-      const searchQuery = `${pricingInput.brand || ''} ${pricingInput.model || ''} ${pricingInput.productName}`.trim();
+      const result = await adaptivePricingService.suggestPrice(pricingInput);
       
-      const comparables = await advancedPricingService.fetchComparables(
-        searchQuery, 
-        pricingInput.category
-      );
-      
-      console.log(`📊 Found ${comparables.length} real marketplace comparables`);
-
-      // Step 2: Use pure LLM analysis with comparables data
-      const { pureLLMPricingService } = await import('./services/pureLLMPricing');
-      const result = await pureLLMPricingService.analyzeWithComparables(pricingInput, comparables);
-      
-      console.log(`💰 PURE LLM PRICING: Quick: ₹${result.quickPrice.toLocaleString()}, Market: ₹${result.medianPrice.toLocaleString()}, Max: ₹${result.maxPrice.toLocaleString()}`);
-
+      // Return the adaptive pricing result directly
       const response = {
-        quickPrice: result.quickPrice,
-        medianPrice: result.medianPrice,
-        maxPrice: result.maxPrice,
-        confidence: result.confidence,
-        confidenceScore: result.confidenceScore,
-        reasoning: result.reasoning,
-        comparableAnalysis: result.comparableAnalysis,
-        marketInsights: result.marketInsights,
-        method: result.method,
-        comparablesUsed: comparables.length,
-        // Backward compatibility
+        ...result,
+        // Add some backward compatibility fields
         suggestedPrice: result.medianPrice,
-        finalPrice: result.medianPrice,
         priceRange: {
           min: result.quickPrice,
           max: result.maxPrice
         },
-        appliedFactors: result.marketInsights.map((insight, i) => ({
-          factor: `Market Factor ${i + 1}`,
-          description: insight
-        })),
+        reasoning: result.appliedFactors.map(f => f.description).join(', '),
+        missingCriticalAttributes: [],
+        needsUserInput: false,
+        recommendedStrategy: 'balanced' as const,
         sellingTimeEstimate: result.confidenceScore > 0.8 ? '3-7 days' : '1-2 weeks',
       };
       
       res.json(response);
     } catch (error) {
-      console.error("Pure LLM pricing error:", error);
+      console.error("Adaptive pricing error:", error);
       res.status(500).json({ 
         message: error instanceof Error ? error.message : "Failed to calculate pricing" 
       });

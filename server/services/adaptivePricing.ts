@@ -33,12 +33,6 @@ export class AdaptivePricingService {
   private priceCache = new Map<string, PricingResult>();
   private cacheExpiry = 10 * 60 * 1000; // 10 minutes cache
   
-  // Clear cache to force fresh pricing
-  clearCache() {
-    this.priceCache.clear();
-    console.log('🗑️ Pricing cache cleared - fresh pricing will be generated');
-  }
-  
   async suggestPrice(input: AdaptivePricingInput): Promise<PricingResult> {
     // Simple cache key
     const cacheKey = `${input.brand}-${input.model}-${input.condition}-${input.category}`.toLowerCase().replace(/\s+/g, '-');
@@ -65,9 +59,9 @@ export class AdaptivePricingService {
     try {
       console.log(`🤖 ADAPTIVE PRICING: Analyzing ${input.productName} in ${input.condition} condition`);
 
-      const prompt = `You are FlipBot's AI pricing specialist for the Indian resale market. Your expertise covers electronics, vehicles, furniture, and all consumer goods.
+      const prompt = `You are an AI pricing expert for the Indian resale market. Your job is to analyze products and provide accurate pricing based on current market conditions.
 
-PRODUCT ANALYSIS:
+PRODUCT ANALYSIS REQUEST:
 Product: ${input.productName}
 Category: ${input.category}
 Condition: ${input.condition}
@@ -75,38 +69,37 @@ Brand: ${input.brand || 'Unknown'}
 Model: ${input.model || 'Unknown'}
 Additional Details: ${input.additionalInfo || 'None provided'}
 
-ANALYSIS METHODOLOGY:
-1. PRODUCT IDENTIFICATION: Identify exact brand, model, and variant from provided information
-2. MARKET RESEARCH: Analyze current Indian marketplace pricing patterns for this specific item
-3. CONDITION ASSESSMENT: Apply realistic condition-based price adjustments
-4. REGIONAL FACTORS: Consider Indian market dynamics, depreciation patterns, and buyer preferences
-5. PRICING STRATEGY: Generate three strategic price points for different selling approaches
+INSTRUCTIONS:
+1. Identify the exact product type, brand, and model from the information provided
+2. Research current Indian marketplace prices for this specific item
+3. Apply condition-based adjustments logically (better condition = higher price)
+4. Consider storage, RAM, year, mileage, or other relevant specifications
+5. Factor in brand premium, depreciation, and current demand
 
-CONDITION IMPACT GUIDELINES:
-- New/Unused: Market price or slight premium
-- Like New: 5-10% below new price
-- Good: 15-25% below new price (most common)
-- Fair: 30-45% below new price
-- Needs Repair: 50-70% below new price
+PRICING STRATEGY:
+- Quick Sale: Price for immediate sale (1-2 days) - be aggressive
+- Market Price: Fair market value for normal sale timeline (1 week)
+- Premium Price: Higher price for patient sellers (2-3 weeks)
 
-LUXURY/HIGH-VALUE ITEM GUIDELINES:
-- Rolex, Omega, luxury watches: ₹2-15 lakhs depending on model and condition
-- Premium smartphones (iPhone Pro, Samsung Ultra): ₹50k-1.5 lakhs  
-- High-end laptops (MacBook Pro, gaming): ₹80k-3 lakhs
-- Luxury cars/bikes: Based on actual depreciated value, not generic formulas
+CONFIDENCE LEVELS:
+- Green (0.8-1.0): Exact product match, strong market data
+- Amber (0.5-0.79): Approximate match, moderate confidence
+- Red (0.3-0.49): Generic estimate, limited data
 
-OUTPUT FORMAT (JSON only):
+You must analyze the specific product and return realistic Indian market pricing. Do not use generic formulas - think about what this exact item would sell for today.
+
+Respond with valid JSON only:
 {
-  "quickPrice": [realistic quick sale price],
-  "medianPrice": [fair market value], 
-  "maxPrice": [premium asking price],
+  "quickPrice": number,
+  "medianPrice": number,
+  "maxPrice": number,
   "confidence": "green|amber|red",
-  "confidenceScore": [0.0-1.0],
+  "confidenceScore": number,
   "appliedFactors": [
     {
-      "factor": "Specific factor name",
-      "impact": [percentage impact],
-      "description": "Detailed explanation"
+      "factor": "string",
+      "impact": number,
+      "description": "string"
     }
   ]
 }`;
@@ -116,9 +109,7 @@ OUTPUT FORMAT (JSON only):
         messages: [
           {
             role: "system",
-            content: `You are an expert pricing analyst for the Indian luxury and consumer goods market. You have deep knowledge of brand premiums, depreciation patterns, and actual resale values. For luxury items like Rolex watches, premium electronics, and high-value goods, you understand their true market worth and don't undervalue them.
-
-CRITICAL: For luxury brands and high-value items, research their actual Indian market prices. A Rolex watch, even used, typically sells for ₹2-15 lakhs depending on model. Don't apply generic depreciation formulas to luxury goods.`,
+            content: "You are a pricing expert. Analyze products and return accurate pricing in JSON format only. Think step by step about the specific product, its condition, and current market value.",
           },
           {
             role: "user",
@@ -126,7 +117,7 @@ CRITICAL: For luxury brands and high-value items, research their actual Indian m
           },
         ],
         response_format: { type: "json_object" },
-        temperature: 0.1, // Even lower for luxury pricing consistency
+        temperature: 0.1, // Lower temperature for more consistent pricing
       });
 
       const content = response.choices[0].message.content;
@@ -184,6 +175,3 @@ CRITICAL: For luxury brands and high-value items, research their actual Indian m
 }
 
 export const adaptivePricingService = new AdaptivePricingService();
-
-// Clear cache on startup to ensure fresh pricing
-adaptivePricingService.clearCache();
