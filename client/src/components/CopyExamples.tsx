@@ -31,6 +31,14 @@ const copyExamples = [
 export default function CopyExamples() {
   return (
     <div className="space-y-6">
+      <div className="text-center mb-8">
+        <h2 className="text-2xl font-bold text-slate-900 mb-2">
+          Before vs After: Natural Copy-Writing
+        </h2>
+        <p className="text-slate-600">
+          See how FlipBot transforms robotic descriptions into natural, human-friendly copy
+        </p>
+      </div>
 
       <div className="grid gap-6">
         {copyExamples.map((example, index) => (

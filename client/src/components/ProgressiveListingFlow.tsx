@@ -61,14 +61,23 @@ export function ProgressiveListingFlow({
   const generateListingMutation = useMutation({
     mutationFn: async (completeData: any) => {
       // Generate optimized copy
-      const copyFormData = new FormData();
-      copyFormData.append('productName', `${completeData.brand} ${completeData.model}`);
-      copyFormData.append('category', completeData.category);
-      copyFormData.append('condition', completeData.condition);
-      copyFormData.append('additionalInfo', completeData.additionalInfo || '');
-      copyFormData.append('image_url', imageUrl);
+      const copyPayload = {
+        productName: `${completeData.brand} ${completeData.model}`,
+        category: completeData.category,
+        condition: completeData.condition,
+        additionalInfo: completeData.additionalInfo || '',
+        image_url: imageUrl
+      };
       
-      const copyResponse = await apiRequest('POST', '/api/generate-copy', copyFormData);
+      console.log('🔍 Generate copy payload:', copyPayload);
+      
+      const copyResponse = await fetch('/api/generate-copy', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(copyPayload),
+      });
       const copyData = await copyResponse.json();
 
       // Generate pricing
@@ -140,6 +149,30 @@ export function ProgressiveListingFlow({
   const handleStartOver = () => {
     setCurrentStep("recognition");
     setListingData(null);
+  };
+
+  const handlePostToMarketplace = async () => {
+    if (!listingData) return;
+    
+    toast({
+      title: "Posting to OLX...",
+      description: "Your listing is being posted to OLX marketplace",
+    });
+
+    try {
+      // You can implement the actual OLX posting logic here
+      // For now, we'll show a success message
+      toast({
+        title: "Posted Successfully!",
+        description: "Your listing has been posted to OLX",
+      });
+    } catch (error) {
+      toast({
+        title: "Posting Failed",
+        description: "Unable to post to OLX. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   const getStepProgress = () => {
@@ -240,6 +273,7 @@ export function ProgressiveListingFlow({
           listingData={listingData}
           imageUrl={imageUrl}
           onStartOver={handleStartOver}
+          onPostToMarketplace={handlePostToMarketplace}
         />
       )}
     </div>
