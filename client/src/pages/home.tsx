@@ -5,7 +5,7 @@ import Navigation from "@/components/Navigation";
 import ImageAutoListing from "@/components/ImageAutoListing";
 import ListingsDashboard from "@/components/ListingsDashboard";
 import StatsOverview from "@/components/StatsOverview";
-import CopyExamples from "@/components/CopyExamples";
+
 import { OlxSessionManager } from "@/components/OlxSessionManager";
 import { TestingDashboard } from "@/components/TestingDashboard";
 import { OlxPostingToggle } from "@/components/OlxPostingToggle";
@@ -68,10 +68,7 @@ export default function Home() {
           <ImageAutoListing />
         </section>
 
-        {/* Copy Examples */}
-        <section id="copy-examples" className="mb-12">
-          <CopyExamples />
-        </section>
+
 
         {/* Stats Overview */}
         <StatsOverview />
