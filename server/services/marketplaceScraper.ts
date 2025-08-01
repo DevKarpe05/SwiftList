@@ -232,7 +232,7 @@ export class MarketplaceScraper {
                 url
               });
 
-            } catch (error) {
+            } catch (error: any) {
               console.log(`Error parsing OLX item: ${error.message}`);
             }
           });
@@ -275,7 +275,7 @@ export class MarketplaceScraper {
       console.log(`OLX scraping completed: ${listings.length} listings found`);
       return listings.slice(0, 50); // Limit to 50 results
 
-    } catch (error) {
+    } catch (error: any) {
       console.error('OLX scraping failed:', error.message);
       return [];
     }
@@ -327,7 +327,7 @@ export class MarketplaceScraper {
             url
           });
 
-        } catch (error) {
+        } catch (error: any) {
           console.log(`Error parsing Quikr item: ${error.message}`);
         }
       });
@@ -335,7 +335,7 @@ export class MarketplaceScraper {
       console.log(`Quikr scraping completed: ${listings.length} listings found`);
       return listings.slice(0, 30);
 
-    } catch (error) {
+    } catch (error: any) {
       console.error('Quikr scraping failed:', error.message);
       return [];
     }
@@ -381,7 +381,7 @@ export class MarketplaceScraper {
             url
           });
 
-        } catch (error) {
+        } catch (error: any) {
           console.log(`Error parsing eBay item: ${error.message}`);
         }
       });
@@ -389,7 +389,7 @@ export class MarketplaceScraper {
       console.log(`eBay India scraping completed: ${listings.length} listings found`);
       return listings.slice(0, 20);
 
-    } catch (error) {
+    } catch (error: any) {
       console.error('eBay India scraping failed:', error.message);
       return [];
     }

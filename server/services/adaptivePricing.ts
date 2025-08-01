@@ -33,6 +33,12 @@ export class AdaptivePricingService {
   private priceCache = new Map<string, PricingResult>();
   private cacheExpiry = 10 * 60 * 1000; // 10 minutes cache
   
+  // Clear cache for testing
+  clearCache() {
+    this.priceCache.clear();
+    console.log("🗑️ Pricing cache cleared");
+  }
+  
   async suggestPrice(input: AdaptivePricingInput): Promise<PricingResult> {
     // Simple cache key
     const cacheKey = `${input.brand}-${input.model}-${input.condition}-${input.category}`.toLowerCase().replace(/\s+/g, '-');
@@ -59,7 +65,7 @@ export class AdaptivePricingService {
     try {
       console.log(`🤖 ADAPTIVE PRICING: Analyzing ${input.productName} in ${input.condition} condition`);
 
-      const prompt = `You are an AI pricing expert for the Indian resale market. Your job is to analyze products and provide accurate pricing based on current market conditions.
+      const prompt = `You are an AI pricing expert for the Indian resale market. Your job is to analyze products and provide accurate pricing based on current market conditions in India.
 
 PRODUCT ANALYSIS REQUEST:
 Product: ${input.productName}
@@ -69,24 +75,45 @@ Brand: ${input.brand || 'Unknown'}
 Model: ${input.model || 'Unknown'}
 Additional Details: ${input.additionalInfo || 'None provided'}
 
-INSTRUCTIONS:
-1. Identify the exact product type, brand, and model from the information provided
-2. Research current Indian marketplace prices for this specific item
-3. Apply condition-based adjustments logically (better condition = higher price)
-4. Consider storage, RAM, year, mileage, or other relevant specifications
-5. Factor in brand premium, depreciation, and current demand
+CRITICAL PRICING GUIDELINES:
+
+1. LUXURY BRANDS - Be extremely careful with these high-value brands:
+   - Rolex, Omega, Tag Heuer, Cartier: ₹2,00,000 - ₹50,00,000+
+   - Apple (iPhone, MacBook): ₹30,000 - ₹3,00,000
+   - Samsung flagship phones: ₹25,000 - ₹1,50,000
+   - Luxury cars (BMW, Mercedes, Audi): ₹15,00,000 - ₹2,00,00,000
+   - Gold jewelry: Based on current gold rates plus making charges
+
+2. BRAND VALUE ANALYSIS:
+   - Research the exact brand reputation and typical price range
+   - Consider original retail price and apply realistic depreciation
+   - Factor in India-specific pricing vs international brands
+
+3. CONDITION IMPACT:
+   - New/Like New: 80-95% of retail price
+   - Good: 60-80% of retail price  
+   - Fair: 40-60% of retail price
+   - Poor: 20-40% of retail price
+
+4. MARKET RESEARCH:
+   - Think about what people actually pay for this item in India
+   - Consider OLX, Quikr, Facebook Marketplace prices
+   - Factor in supply and demand for this specific product
 
 PRICING STRATEGY:
-- Quick Sale: Price for immediate sale (1-2 days) - be aggressive
-- Market Price: Fair market value for normal sale timeline (1 week)
-- Premium Price: Higher price for patient sellers (2-3 weeks)
+- Quick Sale: Aggressive pricing for 1-2 days sale (15-25% below market)
+- Market Price: Fair market value for 1-2 week sale
+- Premium Price: Higher price for patient sellers (10-20% above market)
 
 CONFIDENCE LEVELS:
 - Green (0.8-1.0): Exact product match, strong market data
-- Amber (0.5-0.79): Approximate match, moderate confidence
+- Amber (0.5-0.79): Approximate match, moderate confidence  
 - Red (0.3-0.49): Generic estimate, limited data
 
-You must analyze the specific product and return realistic Indian market pricing. Do not use generic formulas - think about what this exact item would sell for today.
+VALIDATION RULES:
+- If it's a luxury brand, prices should be in lakhs, not thousands
+- Research the actual retail price of the item and apply realistic resale depreciation
+- Consider the Indian market specifically - some items cost more due to import duties
 
 Respond with valid JSON only:
 {
@@ -109,7 +136,7 @@ Respond with valid JSON only:
         messages: [
           {
             role: "system",
-            content: "You are a pricing expert. Analyze products and return accurate pricing in JSON format only. Think step by step about the specific product, its condition, and current market value.",
+            content: "You are an expert in Indian resale market pricing. You have deep knowledge of luxury brands, electronics, and market values. When analyzing Rolex, Omega, or other luxury watches, remember they typically cost ₹2-50 lakhs even used. Apple products retain high value. Research the actual retail price and apply realistic resale depreciation. Return accurate pricing in JSON format only.",
           },
           {
             role: "user",
@@ -148,6 +175,50 @@ Respond with valid JSON only:
       // Basic validation
       if (pricingResult.quickPrice <= 0 || pricingResult.medianPrice <= 0 || pricingResult.maxPrice <= 0) {
         throw new Error("Invalid pricing values received from AI");
+      }
+
+      // Luxury brand validation - catch obviously wrong pricing
+      const productNameLower = input.productName.toLowerCase();
+      const brandLower = (input.brand || '').toLowerCase();
+      
+      const luxuryBrands = ['rolex', 'omega', 'tag heuer', 'cartier', 'patek philippe', 'breitling', 'hublot'];
+      const isLuxuryWatch = luxuryBrands.some(brand => 
+        productNameLower.includes(brand) || brandLower.includes(brand)
+      );
+      
+      const appleBrands = ['iphone', 'macbook', 'ipad', 'apple'];
+      const isAppleProduct = appleBrands.some(product => 
+        productNameLower.includes(product) || brandLower.includes('apple')
+      );
+      
+      // Validate luxury watch pricing
+      if (isLuxuryWatch && pricingResult.medianPrice < 150000) {
+        console.warn("⚠️ Luxury watch pricing seems too low, adjusting...");
+        pricingResult.quickPrice = Math.max(pricingResult.quickPrice, 200000);
+        pricingResult.medianPrice = Math.max(pricingResult.medianPrice, 350000);
+        pricingResult.maxPrice = Math.max(pricingResult.maxPrice, 500000);
+        pricingResult.confidence = 'amber';
+        pricingResult.confidenceScore = Math.min(pricingResult.confidenceScore, 0.7);
+        pricingResult.appliedFactors.push({
+          factor: "luxury_brand_correction",
+          impact: 100,
+          description: "System applied luxury brand minimum pricing validation"
+        });
+      }
+      
+      // Validate Apple product pricing
+      if (isAppleProduct && pricingResult.medianPrice < 25000) {
+        console.warn("⚠️ Apple product pricing seems too low, adjusting...");
+        pricingResult.quickPrice = Math.max(pricingResult.quickPrice, 30000);
+        pricingResult.medianPrice = Math.max(pricingResult.medianPrice, 50000);
+        pricingResult.maxPrice = Math.max(pricingResult.maxPrice, 75000);
+        pricingResult.confidence = 'amber';
+        pricingResult.confidenceScore = Math.min(pricingResult.confidenceScore, 0.7);
+        pricingResult.appliedFactors.push({
+          factor: "apple_brand_correction",
+          impact: 50,
+          description: "System applied Apple product minimum pricing validation"
+        });
       }
 
       // Logical validation - ensure price ordering is correct

@@ -243,6 +243,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { adaptivePricingService } = await import('./services/adaptivePricing');
       
+      // Clear cache if requested (for testing)
+      if (req.query.clearCache === 'true') {
+        adaptivePricingService.clearCache();
+      }
+      
       const pricingInput = {
         productName: req.body.productName || 'Unknown Product',
         category: req.body.category || 'general',
@@ -252,6 +257,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         additionalInfo: req.body.additionalInfo,
       };
 
+      console.log('📊 PRICING INPUT:', pricingInput);
       const result = await adaptivePricingService.suggestPrice(pricingInput);
       
       // Return the adaptive pricing result directly
