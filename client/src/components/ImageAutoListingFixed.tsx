@@ -5,9 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { apiRequest } from "@/lib/queryClient";
-import { CloudUpload, Sparkles, Loader2, RotateCcw } from "lucide-react";
+import { CloudUpload, Sparkles, Loader2, RotateCcw, Smartphone, Car, Laptop } from "lucide-react";
 import { ListingGeneration } from "./ListingGeneration";
-import { DetailCollection } from "./DetailCollection";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 interface ClassificationResult {
   suggestions: Array<{
@@ -30,102 +33,43 @@ export default function ImageAutoListingFixed() {
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   const [classificationResult, setClassificationResult] = useState<ClassificationResult | null>(null);
   const [listingData, setListingData] = useState<any>(null);
-  const [showDetailsCollection, setShowDetailsCollection] = useState(false);
+  const [userDetails, setUserDetails] = useState({
+    condition: 'good',
+    storage: '',
+    ram: '',
+    year: '',
+    mileage: '',
+    additionalDetails: ''
+  });
   const [isDragOver, setIsDragOver] = useState(false);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
-  // Step 1: Image classification mutation
-  const classifyMutation = useMutation({
+  // Initial image classification and listing generation
+  const generateListingMutation = useMutation({
     mutationFn: async (files: File[]) => {
+      // Step 1: Classify images
       const formData = new FormData();
       formData.append('image', files[0]);
       files.slice(1).forEach((file, index) => {
         formData.append(`additionalImage${index}`, file);
       });
-      formData.append('condition', 'good');
+      formData.append('condition', userDetails.condition);
       
-      const response = await apiRequest('POST', '/api/classify-image', formData);
-      return response.json();
-    },
-    onSuccess: (data: ClassificationResult) => {
-      console.log('🎯 Classification result:', data);
-      setClassificationResult(data);
-      setShowDetailsCollection(true);
-      toast({
-        title: "Images analyzed successfully!",
-        description: `AI detected ${data.category}. Now add details for better pricing.`,
-      });
-    },
-    onError: (error) => {
-      console.error("Classification failed:", error);
-      toast({
-        title: "Analysis Failed",
-        description: "Unable to analyze images. Please try again.",
-        variant: "destructive",
-      });
-    },
-  });
-
-  // Step 2: Complete listing generation with user details
-  const generateListingMutation = useMutation({
-    mutationFn: async (completeData: any) => {
-      // Generate listing copy
-      const copyData = {
-        productName: completeData.brand && completeData.model 
-          ? `${completeData.brand} ${completeData.model}`
-          : classificationResult?.suggestions?.[0]?.title || 'Product',
-        category: completeData.category || 'general',
-        condition: completeData.condition || 'good',
-        image_url: classificationResult?.imageUrl
-      };
+      const classifyResponse = await apiRequest('POST', '/api/classify-image', formData);
+      const classificationData = await classifyResponse.json();
       
-      const copyResponse = await apiRequest('POST', '/api/generate-copy', copyData);
-      const copyResult = await copyResponse.json();
-      
-      // Get pricing with additional details
-      const pricingData = {
-        productName: copyData.productName,
-        category: copyData.category,
-        condition: copyData.condition,
-        imageUrl: copyData.image_url,
-        // Include user-provided details for better pricing
-        additionalInfo: completeData.additionalInfo || '',
-        storage: completeData.storage,
-        ram: completeData.ram,
-        year: completeData.year,
-        mileage: completeData.mileage
-      };
-      
-      const pricingResponse = await apiRequest('POST', '/api/smart-pricing', pricingData);
-      const pricingResult = await pricingResponse.json();
-      
-      return {
-        title: copyResult.titles?.[0] || copyData.productName,
-        description: copyResult.description || 'Great product for sale',
-        pricing: {
-          quickPrice: pricingResult.quickPrice,
-          medianPrice: pricingResult.medianPrice,
-          maxPrice: pricingResult.maxPrice,
-          confidence: pricingResult.confidence || 'amber',
-          confidenceScore: pricingResult.confidenceScore || 0.7
-        },
-        imageUrl: classificationResult?.imageUrl,
-        category: completeData.category,
-        brand: completeData.brand,
-        model: completeData.model,
-        condition: completeData.condition,
-        userDetails: completeData
-      };
+      // Step 2: Generate initial listing
+      return await generateListing(classificationData, userDetails);
     },
     onSuccess: (data) => {
       console.log('🎯 Complete listing generated:', data);
+      setClassificationResult(data.classification);
       setListingData(data);
-      setShowDetailsCollection(false);
       toast({
         title: "Listing Generated Successfully!",
-        description: "Your complete listing with enhanced pricing is ready.",
+        description: "Your listing is ready. Update details to refine pricing.",
       });
     },
     onError: (error) => {
@@ -137,6 +81,78 @@ export default function ImageAutoListingFixed() {
       });
     },
   });
+
+  // Real-time update mutation for when details change
+  const updateListingMutation = useMutation({
+    mutationFn: async (newDetails: typeof userDetails) => {
+      if (!classificationResult) return null;
+      return await generateListing(classificationResult, newDetails);
+    },
+    onSuccess: (data) => {
+      if (data) {
+        setListingData(data);
+      }
+    },
+    onError: (error) => {
+      console.error("Update failed:", error);
+    },
+  });
+
+  // Helper function to generate listing
+  const generateListing = async (classification: any, details: typeof userDetails) => {
+    const copyData = {
+      productName: classification.brand && classification.model 
+        ? `${classification.brand} ${classification.model}`
+        : classification.suggestions?.[0]?.title || 'Product',
+      category: classification.category || 'general',
+      condition: details.condition || 'good',
+      image_url: classification.imageUrl
+    };
+    
+    const copyResponse = await apiRequest('POST', '/api/generate-copy', copyData);
+    const copyResult = await copyResponse.json();
+    
+    // Get pricing with user details
+    const pricingData = {
+      productName: copyData.productName,
+      category: copyData.category,
+      condition: copyData.condition,
+      imageUrl: copyData.image_url,
+      additionalInfo: [
+        details.storage && `Storage: ${details.storage}`,
+        details.ram && `RAM: ${details.ram}`,
+        details.year && `Year: ${details.year}`,
+        details.mileage && `Mileage: ${details.mileage}`,
+        details.additionalDetails,
+      ].filter(Boolean).join(", "),
+      storage: details.storage,
+      ram: details.ram,
+      year: details.year,
+      mileage: details.mileage
+    };
+    
+    const pricingResponse = await apiRequest('POST', '/api/smart-pricing', pricingData);
+    const pricingResult = await pricingResponse.json();
+    
+    return {
+      classification,
+      title: copyResult.titles?.[0] || copyData.productName,
+      description: copyResult.description || 'Great product for sale',
+      pricing: {
+        quickPrice: pricingResult.quickPrice,
+        medianPrice: pricingResult.medianPrice,
+        maxPrice: pricingResult.maxPrice,
+        confidence: pricingResult.confidence || 'amber',
+        confidenceScore: pricingResult.confidenceScore || 0.7
+      },
+      imageUrl: classification.imageUrl,
+      category: classification.category,
+      brand: classification.brand,
+      model: classification.model,
+      condition: details.condition,
+      userDetails: details
+    };
+  };
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files || []);
@@ -195,7 +211,20 @@ export default function ImageAutoListingFixed() {
 
   const handleUpload = () => {
     if (selectedFiles.length > 0) {
-      classifyMutation.mutate(selectedFiles);
+      generateListingMutation.mutate(selectedFiles);
+    }
+  };
+
+  // Handle detail changes with debounced auto-update
+  const handleDetailChange = (field: string, value: string) => {
+    const newDetails = { ...userDetails, [field]: value };
+    setUserDetails(newDetails);
+    
+    // Auto-update listing after a short delay if we have classification data
+    if (classificationResult && listingData) {
+      setTimeout(() => {
+        updateListingMutation.mutate(newDetails);
+      }, 500);
     }
   };
 
@@ -204,7 +233,14 @@ export default function ImageAutoListingFixed() {
     setPreviewUrls([]);
     setClassificationResult(null);
     setListingData(null);
-    setShowDetailsCollection(false);
+    setUserDetails({
+      condition: 'good',
+      storage: '',
+      ram: '',
+      year: '',
+      mileage: '',
+      additionalDetails: ''
+    });
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -214,9 +250,7 @@ export default function ImageAutoListingFixed() {
     clearFiles();
   };
 
-  const handleDetailsComplete = (completeData: any) => {
-    generateListingMutation.mutate(completeData);
-  };
+
 
   const handlePostToMarketplace = async () => {
     if (!listingData) return;
@@ -304,19 +338,19 @@ export default function ImageAutoListingFixed() {
             </div>
             <Button
               onClick={handleUpload}
-              disabled={classifyMutation.isPending}
+              disabled={generateListingMutation.isPending}
               className="w-full mt-4"
               size="lg"
             >
-              {classifyMutation.isPending ? (
+              {generateListingMutation.isPending ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Analyzing Images...
+                  Generating Smart Listing...
                 </>
               ) : (
                 <>
                   <Sparkles className="w-4 h-4 mr-2" />
-                  Analyze & Add Details
+                  Generate Smart Listing
                 </>
               )}
             </Button>
@@ -324,7 +358,7 @@ export default function ImageAutoListingFixed() {
         )}
 
         {/* Loading State */}
-        {classifyMutation.isPending && (
+        {generateListingMutation.isPending && (
           <div className="mt-6 p-4 bg-purple-50 rounded-lg">
             <div className="flex items-center space-x-3">
               <div className="flex-1 bg-slate-200 rounded-full h-2">
@@ -341,48 +375,19 @@ export default function ImageAutoListingFixed() {
     </Card>
   );
 
-  // Show details collection step after image analysis
-  if (showDetailsCollection && classificationResult) {
-    return (
-      <div className="max-w-4xl mx-auto space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">Add Product Details</h1>
-            <p className="text-slate-600">Help us generate better pricing with specific details</p>
-          </div>
-          <Button 
-            variant="outline" 
-            onClick={handleStartOver}
-            className="flex items-center gap-2"
-          >
-            <RotateCcw className="h-4 w-4" />
-            Start Over
-          </Button>
-        </div>
-        
-        <DetailCollection
-          recognitionData={{
-            brand: classificationResult.brand,
-            model: classificationResult.model,
-            category: classificationResult.category,
-            condition: 'good',
-            detectedSpecs: classificationResult.suggestions?.[0]?.modelGuess
-          }}
-          onGenerate={handleDetailsComplete}
-          isLoading={generateListingMutation.isPending}
-        />
-      </div>
-    );
-  }
+  // Single-page interface with live details and listing
+  if (listingData && classificationResult) {
+    const category = classificationResult.category?.toLowerCase() || "";
+    const isPhone = category.includes("phone") || category.includes("mobile");
+    const isCar = category.includes("car") || category.includes("vehicle");
+    const isLaptop = category.includes("laptop") || category.includes("computer");
 
-  // If we have complete listing data, show the results
-  if (listingData) {
     return (
-      <div className="max-w-4xl mx-auto space-y-6">
+      <div className="max-w-7xl mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">Your Perfect Listing</h1>
-            <p className="text-slate-600">Complete with AI-generated copy and enhanced pricing</p>
+            <h1 className="text-2xl font-bold text-slate-900">Smart Listing Generator</h1>
+            <p className="text-slate-600">Live pricing and copy updates as you modify details</p>
           </div>
           <Button 
             variant="outline" 
@@ -394,12 +399,128 @@ export default function ImageAutoListingFixed() {
           </Button>
         </div>
         
-        <ListingGeneration
-          listingData={listingData}
-          imageUrl={listingData.imageUrl}
-          onStartOver={handleStartOver}
-          onPostToMarketplace={handlePostToMarketplace}
-        />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Left Panel: Product Details & Controls */}
+          <div className="space-y-4">
+            <Card>
+              <CardContent className="p-6">
+                <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                  {isPhone && <Smartphone className="h-5 w-5" />}
+                  {isCar && <Car className="h-5 w-5" />}
+                  {isLaptop && <Laptop className="h-5 w-5" />}
+                  Product Details
+                  {updateListingMutation.isPending && (
+                    <Loader2 className="h-4 w-4 animate-spin text-blue-500" />
+                  )}
+                </h3>
+                
+                {/* AI Recognition Results */}
+                <div className="mb-6">
+                  <h4 className="font-medium text-sm text-slate-600 mb-2">AI Detected:</h4>
+                  <div className="flex flex-wrap gap-2">
+                    {classificationResult.brand && (
+                      <Badge variant="secondary">{classificationResult.brand}</Badge>
+                    )}
+                    {classificationResult.model && (
+                      <Badge variant="secondary">{classificationResult.model}</Badge>
+                    )}
+                    <Badge variant="outline">{classificationResult.category}</Badge>
+                  </div>
+                </div>
+
+                {/* Live Detail Inputs */}
+                <div className="space-y-4">
+                  <div>
+                    <Label htmlFor="condition">Condition</Label>
+                    <Select 
+                      value={userDetails.condition} 
+                      onValueChange={(value) => handleDetailChange('condition', value)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="excellent">Excellent</SelectItem>
+                        <SelectItem value="good">Good</SelectItem>
+                        <SelectItem value="fair">Fair</SelectItem>
+                        <SelectItem value="poor">Poor</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* Category-specific fields */}
+                  {(isPhone || isLaptop) && (
+                    <div>
+                      <Label htmlFor="storage">Storage</Label>
+                      <Input 
+                        id="storage"
+                        placeholder="e.g. 64GB, 256GB, 1TB"
+                        value={userDetails.storage}
+                        onChange={(e) => handleDetailChange('storage', e.target.value)}
+                      />
+                    </div>
+                  )}
+
+                  {isLaptop && (
+                    <div>
+                      <Label htmlFor="ram">RAM</Label>
+                      <Input 
+                        id="ram"
+                        placeholder="e.g. 8GB, 16GB, 32GB"
+                        value={userDetails.ram}
+                        onChange={(e) => handleDetailChange('ram', e.target.value)}
+                      />
+                    </div>
+                  )}
+
+                  {isCar && (
+                    <>
+                      <div>
+                        <Label htmlFor="year">Year</Label>
+                        <Input 
+                          id="year"
+                          placeholder="e.g. 2018, 2020"
+                          value={userDetails.year}
+                          onChange={(e) => handleDetailChange('year', e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="mileage">Mileage (km)</Label>
+                        <Input 
+                          id="mileage"
+                          placeholder="e.g. 45000, 80000"
+                          value={userDetails.mileage}
+                          onChange={(e) => handleDetailChange('mileage', e.target.value)}
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  <div>
+                    <Label htmlFor="additional">Additional Details</Label>
+                    <Textarea 
+                      id="additional"
+                      placeholder="Any other important details..."
+                      value={userDetails.additionalDetails}
+                      onChange={(e) => handleDetailChange('additionalDetails', e.target.value)}
+                      rows={3}
+                    />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Right Panel: Live Listing Preview */}
+          <div className="space-y-4">
+            <ListingGeneration
+              listingData={listingData}
+              imageUrl={listingData.imageUrl}
+              onStartOver={handleStartOver}
+              onPostToMarketplace={handlePostToMarketplace}
+            />
+          </div>
+        </div>
       </div>
     );
   }
