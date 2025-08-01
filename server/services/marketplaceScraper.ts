@@ -98,11 +98,20 @@ export class MarketplaceScraper {
 
   async scrapeOLX(productQuery: string, location: string = 'india'): Promise<ScrapedListing[]> {
     try {
+      // Clean and optimize search query
+      const cleanQuery = productQuery.toLowerCase()
+        .replace(/[^\w\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      
+      console.log(`🔍 OLX search for: "${cleanQuery}"`);
+      
       // Try multiple URL patterns for better success rate
       const searchPatterns = [
-        `https://www.olx.in/items/q-${encodeURIComponent(productQuery)}`,
-        `https://www.olx.in/items/q-${encodeURIComponent(productQuery.replace(/ /g, '-'))}`,
-        `https://www.olx.in/search?q=${encodeURIComponent(productQuery)}`
+        `https://www.olx.in/items/q-${encodeURIComponent(cleanQuery)}`,
+        `https://www.olx.in/items/q-${encodeURIComponent(cleanQuery.replace(/ /g, '-'))}`,
+        `https://www.olx.in/search?q=${encodeURIComponent(cleanQuery)}`,
+        `https://www.olx.in/items/q-${encodeURIComponent(productQuery)}` // Original query as fallback
       ];
 
       let html = '';
@@ -241,35 +250,59 @@ export class MarketplaceScraper {
       }
 
       if (!foundItems) {
-        console.log('No items found with any selector, trying fallback extraction');
-        // Fallback: look for any element containing rupee symbol
-        $('*:contains("₹")').each((index, element) => {
-          if (index >= 20) return false; // Limit fallback results
+        console.log('No items found with standard selectors, trying enhanced fallback extraction');
+        
+        // Enhanced fallback: look for common patterns
+        const fallbackSelectors = [
+          'div[class*="item"]',
+          'div[class*="card"]',
+          'div[class*="listing"]',
+          'div[class*="ad"]',
+          '[class*="result"]'
+        ];
+        
+        for (const fallbackSelector of fallbackSelectors) {
+          const items = $(fallbackSelector);
+          console.log(`Trying fallback selector ${fallbackSelector}: found ${items.length} elements`);
           
-          const $el = $(element);
-          const text = $el.text();
-          const priceMatch = text.match(/₹\s*([\d,]+)/);
-          
-          if (priceMatch) {
-            const price = parseInt(priceMatch[1].replace(/,/g, ''));
-            if (price >= 100 && price <= 10000000) {
-              const title = text.substring(0, 100).trim();
-              if (title.length > 10) {
-                listings.push({
-                  price,
-                  age_days: 1,
-                  condition: 'unknown',
-                  region: location,
-                  posted_at: new Date().toISOString(),
-                  is_sold: false,
-                  source: 'olx',
-                  title,
-                  url: ''
-                });
+          if (items.length > 0) {
+            let extractedCount = 0;
+            items.each((index, element) => {
+              if (extractedCount >= 10) return false; // Limit fallback results
+              
+              const $el = $(element);
+              const text = $el.text();
+              
+              // Look for price patterns
+              const priceMatch = text.match(/₹\s*([\d,]+)/);
+              if (priceMatch) {
+                const price = parseInt(priceMatch[1].replace(/,/g, ''));
+                if (price >= 100 && price <= 50000000) {
+                  const title = text.substring(0, 100).trim().split('\n')[0];
+                  if (title.length > 10 && title.length < 200) {
+                    listings.push({
+                      price,
+                      age_days: 1,
+                      condition: 'unknown',
+                      region: location,
+                      posted_at: new Date().toISOString(),
+                      is_sold: false,
+                      source: 'olx',
+                      title,
+                      url: ''
+                    });
+                    extractedCount++;
+                  }
+                }
               }
+            });
+            
+            if (extractedCount > 0) {
+              console.log(`✅ Fallback extraction found ${extractedCount} listings`);
+              break;
             }
           }
-        });
+        }
       }
 
       console.log(`OLX scraping completed: ${listings.length} listings found`);
