@@ -225,7 +225,7 @@ export function ListingGeneration({
               className={`border-2 rounded-lg p-4 transition-all cursor-pointer ${
                 selectedStrategy === "Recommended"
                   ? "border-green-500 bg-green-50 ring-2 ring-green-200" 
-                  : "border-green-200 bg-green-50 hover:bg-green-100"
+                  : "border-gray-200 hover:bg-muted/50"
               }`}
               onClick={() => handleSelectPrice(listingData.pricing.medianPrice, "Recommended")}
             >
