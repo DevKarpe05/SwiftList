@@ -4,13 +4,10 @@ import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiRequest } from "@/lib/queryClient";
-import { CloudUpload, Sparkles, Loader2, RotateCcw, Smartphone, Car, Laptop } from "lucide-react";
-import { ListingGeneration } from "./ListingGeneration";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CloudUpload, Sparkles, Loader2, Zap, RotateCcw } from "lucide-react";
+import { ProgressiveListingFlow } from "./ProgressiveListingFlow";
 
 interface ClassificationResult {
   suggestions: Array<{
@@ -32,127 +29,41 @@ export default function ImageAutoListingFixed() {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   const [classificationResult, setClassificationResult] = useState<ClassificationResult | null>(null);
-  const [listingData, setListingData] = useState<any>(null);
-  const [userDetails, setUserDetails] = useState({
-    condition: 'good',
-    storage: '',
-    ram: '',
-    year: '',
-    mileage: '',
-    additionalDetails: ''
-  });
   const [isDragOver, setIsDragOver] = useState(false);
+  const [activeTab, setActiveTab] = useState<string>("progressive");
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
-  // Initial image classification and listing generation
-  const generateListingMutation = useMutation({
+  const classifyMutation = useMutation({
     mutationFn: async (files: File[]) => {
-      // Step 1: Classify images
       const formData = new FormData();
       formData.append('image', files[0]);
       files.slice(1).forEach((file, index) => {
         formData.append(`additionalImage${index}`, file);
       });
-      formData.append('condition', userDetails.condition);
+      formData.append('condition', 'good');
       
-      const classifyResponse = await apiRequest('POST', '/api/classify-image', formData);
-      const classificationData = await classifyResponse.json();
-      
-      // Step 2: Generate initial listing
-      return await generateListing(classificationData, userDetails);
+      const response = await apiRequest('POST', '/api/classify-image', formData);
+      return response.json();
     },
-    onSuccess: (data) => {
-      console.log('🎯 Complete listing generated:', data);
-      setClassificationResult(data.classification);
-      setListingData(data);
+    onSuccess: (data: ClassificationResult) => {
+      console.log('🎯 Progressive Flow: Classification result:', data);
+      setClassificationResult(data);
       toast({
-        title: "Listing Generated Successfully!",
-        description: "Your listing is ready. Update details to refine pricing.",
+        title: "Images analyzed successfully!",
+        description: `AI detected ${data.category}`,
       });
     },
     onError: (error) => {
-      console.error("Listing generation failed:", error);
+      console.error("Classification failed:", error);
       toast({
-        title: "Generation Failed",
-        description: "Unable to generate listing. Please try again.",
+        title: "Analysis Failed",
+        description: "Unable to analyze images. Please try again.",
         variant: "destructive",
       });
     },
   });
-
-  // Real-time update mutation for when details change
-  const updateListingMutation = useMutation({
-    mutationFn: async (newDetails: typeof userDetails) => {
-      if (!classificationResult) return null;
-      return await generateListing(classificationResult, newDetails);
-    },
-    onSuccess: (data) => {
-      if (data) {
-        setListingData(data);
-      }
-    },
-    onError: (error) => {
-      console.error("Update failed:", error);
-    },
-  });
-
-  // Helper function to generate listing
-  const generateListing = async (classification: any, details: typeof userDetails) => {
-    const copyData = {
-      productName: classification.brand && classification.model 
-        ? `${classification.brand} ${classification.model}`
-        : classification.suggestions?.[0]?.title || 'Product',
-      category: classification.category || 'general',
-      condition: details.condition || 'good',
-      image_url: classification.imageUrl
-    };
-    
-    const copyResponse = await apiRequest('POST', '/api/generate-copy', copyData);
-    const copyResult = await copyResponse.json();
-    
-    // Get pricing with user details
-    const pricingData = {
-      productName: copyData.productName,
-      category: copyData.category,
-      condition: copyData.condition,
-      imageUrl: copyData.image_url,
-      additionalInfo: [
-        details.storage && `Storage: ${details.storage}`,
-        details.ram && `RAM: ${details.ram}`,
-        details.year && `Year: ${details.year}`,
-        details.mileage && `Mileage: ${details.mileage}`,
-        details.additionalDetails,
-      ].filter(Boolean).join(", "),
-      storage: details.storage,
-      ram: details.ram,
-      year: details.year,
-      mileage: details.mileage
-    };
-    
-    const pricingResponse = await apiRequest('POST', '/api/smart-pricing', pricingData);
-    const pricingResult = await pricingResponse.json();
-    
-    return {
-      classification,
-      title: copyResult.titles?.[0] || copyData.productName,
-      description: copyResult.description || 'Great product for sale',
-      pricing: {
-        quickPrice: pricingResult.quickPrice,
-        medianPrice: pricingResult.medianPrice,
-        maxPrice: pricingResult.maxPrice,
-        confidence: pricingResult.confidence || 'amber',
-        confidenceScore: pricingResult.confidenceScore || 0.7
-      },
-      imageUrl: classification.imageUrl,
-      category: classification.category,
-      brand: classification.brand,
-      model: classification.model,
-      condition: details.condition,
-      userDetails: details
-    };
-  };
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files || []);
@@ -211,20 +122,7 @@ export default function ImageAutoListingFixed() {
 
   const handleUpload = () => {
     if (selectedFiles.length > 0) {
-      generateListingMutation.mutate(selectedFiles);
-    }
-  };
-
-  // Handle detail changes with debounced auto-update
-  const handleDetailChange = (field: string, value: string) => {
-    const newDetails = { ...userDetails, [field]: value };
-    setUserDetails(newDetails);
-    
-    // Auto-update listing after a short delay if we have classification data
-    if (classificationResult && listingData) {
-      setTimeout(() => {
-        updateListingMutation.mutate(newDetails);
-      }, 500);
+      classifyMutation.mutate(selectedFiles);
     }
   };
 
@@ -232,15 +130,6 @@ export default function ImageAutoListingFixed() {
     setSelectedFiles([]);
     setPreviewUrls([]);
     setClassificationResult(null);
-    setListingData(null);
-    setUserDetails({
-      condition: 'good',
-      storage: '',
-      ram: '',
-      year: '',
-      mileage: '',
-      additionalDetails: ''
-    });
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -248,31 +137,7 @@ export default function ImageAutoListingFixed() {
 
   const handleStartOver = () => {
     clearFiles();
-  };
-
-
-
-  const handlePostToMarketplace = async () => {
-    if (!listingData) return;
-    
-    toast({
-      title: "Posting to OLX...",
-      description: "Your listing is being posted to OLX marketplace",
-    });
-
-    try {
-      // You can implement the actual OLX posting logic here
-      toast({
-        title: "Posted Successfully!",
-        description: "Your listing has been posted to OLX",
-      });
-    } catch (error) {
-      toast({
-        title: "Posting Failed",
-        description: "Unable to post to OLX. Please try again.",
-        variant: "destructive",
-      });
-    }
+    setActiveTab("progressive");
   };
 
   const UploadInterface = () => (
@@ -338,19 +203,19 @@ export default function ImageAutoListingFixed() {
             </div>
             <Button
               onClick={handleUpload}
-              disabled={generateListingMutation.isPending}
+              disabled={classifyMutation.isPending}
               className="w-full mt-4"
               size="lg"
             >
-              {generateListingMutation.isPending ? (
+              {classifyMutation.isPending ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Generating Smart Listing...
+                  Analyzing Images...
                 </>
               ) : (
                 <>
                   <Sparkles className="w-4 h-4 mr-2" />
-                  Generate Smart Listing
+                  Start AI Analysis
                 </>
               )}
             </Button>
@@ -358,7 +223,7 @@ export default function ImageAutoListingFixed() {
         )}
 
         {/* Loading State */}
-        {generateListingMutation.isPending && (
+        {classifyMutation.isPending && (
           <div className="mt-6 p-4 bg-purple-50 rounded-lg">
             <div className="flex items-center space-x-3">
               <div className="flex-1 bg-slate-200 rounded-full h-2">
@@ -375,19 +240,14 @@ export default function ImageAutoListingFixed() {
     </Card>
   );
 
-  // Single-page interface with live details and listing
-  if (listingData && classificationResult) {
-    const category = classificationResult.category?.toLowerCase() || "";
-    const isPhone = category.includes("phone") || category.includes("mobile");
-    const isCar = category.includes("car") || category.includes("vehicle");
-    const isLaptop = category.includes("laptop") || category.includes("computer");
-
+  // If we have results, show the progressive flow
+  if (classificationResult && activeTab === "progressive") {
     return (
-      <div className="max-w-7xl mx-auto space-y-6">
+      <div className="max-w-4xl mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">Smart Listing Generator</h1>
-            <p className="text-slate-600">Live pricing and copy updates as you modify details</p>
+            <h1 className="text-2xl font-bold text-slate-900">Progressive Listing Flow</h1>
+            <p className="text-slate-600">Step-by-step guidance to create the perfect listing</p>
           </div>
           <Button 
             variant="outline" 
@@ -399,128 +259,23 @@ export default function ImageAutoListingFixed() {
           </Button>
         </div>
         
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Left Panel: Product Details & Controls */}
-          <div className="space-y-4">
-            <Card>
-              <CardContent className="p-6">
-                <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                  {isPhone && <Smartphone className="h-5 w-5" />}
-                  {isCar && <Car className="h-5 w-5" />}
-                  {isLaptop && <Laptop className="h-5 w-5" />}
-                  Product Details
-                  {updateListingMutation.isPending && (
-                    <Loader2 className="h-4 w-4 animate-spin text-blue-500" />
-                  )}
-                </h3>
-                
-                {/* AI Recognition Results */}
-                <div className="mb-6">
-                  <h4 className="font-medium text-sm text-slate-600 mb-2">AI Detected:</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {classificationResult.brand && (
-                      <Badge variant="secondary">{classificationResult.brand}</Badge>
-                    )}
-                    {classificationResult.model && (
-                      <Badge variant="secondary">{classificationResult.model}</Badge>
-                    )}
-                    <Badge variant="outline">{classificationResult.category}</Badge>
-                  </div>
-                </div>
-
-                {/* Live Detail Inputs */}
-                <div className="space-y-4">
-                  <div>
-                    <Label htmlFor="condition">Condition</Label>
-                    <Select 
-                      value={userDetails.condition} 
-                      onValueChange={(value) => handleDetailChange('condition', value)}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="excellent">Excellent</SelectItem>
-                        <SelectItem value="good">Good</SelectItem>
-                        <SelectItem value="fair">Fair</SelectItem>
-                        <SelectItem value="poor">Poor</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {/* Category-specific fields */}
-                  {(isPhone || isLaptop) && (
-                    <div>
-                      <Label htmlFor="storage">Storage</Label>
-                      <Input 
-                        id="storage"
-                        placeholder="e.g. 64GB, 256GB, 1TB"
-                        value={userDetails.storage}
-                        onChange={(e) => handleDetailChange('storage', e.target.value)}
-                      />
-                    </div>
-                  )}
-
-                  {isLaptop && (
-                    <div>
-                      <Label htmlFor="ram">RAM</Label>
-                      <Input 
-                        id="ram"
-                        placeholder="e.g. 8GB, 16GB, 32GB"
-                        value={userDetails.ram}
-                        onChange={(e) => handleDetailChange('ram', e.target.value)}
-                      />
-                    </div>
-                  )}
-
-                  {isCar && (
-                    <>
-                      <div>
-                        <Label htmlFor="year">Year</Label>
-                        <Input 
-                          id="year"
-                          placeholder="e.g. 2018, 2020"
-                          value={userDetails.year}
-                          onChange={(e) => handleDetailChange('year', e.target.value)}
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor="mileage">Mileage (km)</Label>
-                        <Input 
-                          id="mileage"
-                          placeholder="e.g. 45000, 80000"
-                          value={userDetails.mileage}
-                          onChange={(e) => handleDetailChange('mileage', e.target.value)}
-                        />
-                      </div>
-                    </>
-                  )}
-
-                  <div>
-                    <Label htmlFor="additional">Additional Details</Label>
-                    <Textarea 
-                      id="additional"
-                      placeholder="Any other important details..."
-                      value={userDetails.additionalDetails}
-                      onChange={(e) => handleDetailChange('additionalDetails', e.target.value)}
-                      rows={3}
-                    />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Right Panel: Live Listing Preview */}
-          <div className="space-y-4">
-            <ListingGeneration
-              listingData={listingData}
-              imageUrl={listingData.imageUrl}
-              onStartOver={handleStartOver}
-              onPostToMarketplace={handlePostToMarketplace}
-            />
-          </div>
-        </div>
+        <ProgressiveListingFlow
+          imageUrl={classificationResult.imageUrl}
+          aiAnalysis={{
+            brand: classificationResult.brand,
+            model: classificationResult.model,
+            category: classificationResult.category,
+            condition: 'good',
+            specifications: classificationResult.suggestions?.[0]?.modelGuess,
+          }}
+          onComplete={(listingData) => {
+            console.log('Progressive flow complete:', listingData);
+            toast({
+              title: "Listing Generated!",
+              description: "Your perfect listing is ready.",
+            });
+          }}
+        />
       </div>
     );
   }
@@ -529,10 +284,38 @@ export default function ImageAutoListingFixed() {
     <div className="max-w-4xl mx-auto space-y-6">
       <div className="text-center mb-6">
         <h1 className="text-3xl font-bold text-slate-900 mb-2">AI-Powered Listing Generator</h1>
-        <p className="text-slate-600">Upload your product photos and let AI create complete marketplace listings with pricing</p>
+        <p className="text-slate-600">Upload your product photos and let AI create perfect marketplace listings</p>
       </div>
 
-      <UploadInterface />
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="progressive" className="flex items-center gap-2">
+            <Zap className="h-4 w-4" />
+            Progressive Flow
+            <Badge variant="secondary" className="ml-1 text-xs">NEW</Badge>
+          </TabsTrigger>
+          <TabsTrigger value="classic">Classic Mode</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="progressive" className="space-y-6">
+          <div className="bg-gradient-to-r from-purple-50 to-blue-50 p-6 rounded-lg border">
+            <h3 className="font-semibold text-slate-900 mb-2">✨ Enhanced User Experience</h3>
+            <p className="text-slate-600 text-sm">
+              Our new progressive flow guides you step-by-step: <strong>Image → Recognition → Details → Generate → Perfect Output</strong>
+            </p>
+          </div>
+          <UploadInterface />
+        </TabsContent>
+
+        <TabsContent value="classic" className="space-y-6">
+          <div className="bg-amber-50 p-4 rounded-lg border border-amber-200">
+            <p className="text-amber-800 text-sm">
+              Classic mode provides the traditional all-in-one interface. For the best experience, try the new Progressive Flow!
+            </p>
+          </div>
+          <UploadInterface />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

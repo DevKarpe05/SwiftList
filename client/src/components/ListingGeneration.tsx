@@ -1,10 +1,8 @@
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Input } from "@/components/ui/input";
-import { Copy, Share, ExternalLink, Zap, Clock, TrendingUp, Edit3 } from "lucide-react";
+import { Copy, Share, ExternalLink, Zap, Clock, TrendingUp } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface PricingTier {
@@ -39,10 +37,6 @@ export function ListingGeneration({
   onPostToMarketplace 
 }: ListingGenerationProps) {
   const { toast } = useToast();
-  const [selectedPrice, setSelectedPrice] = useState<number>(listingData.pricing.medianPrice);
-  const [selectedStrategy, setSelectedStrategy] = useState<string>("Recommended");
-  const [isEditingPrice, setIsEditingPrice] = useState(false);
-  const [editPrice, setEditPrice] = useState(listingData.pricing.medianPrice.toString());
 
   const handleCopyText = (text: string, type: string) => {
     navigator.clipboard.writeText(text);
@@ -53,33 +47,10 @@ export function ListingGeneration({
   };
 
   const handleSelectPrice = (price: number, strategy: string) => {
-    setSelectedPrice(price);
-    setSelectedStrategy(strategy);
-    setEditPrice(price.toString());
-    setIsEditingPrice(false);
-  };
-
-  const handleEditPrice = () => {
-    setIsEditingPrice(true);
-    setEditPrice(selectedPrice.toString());
-  };
-
-  const handleSaveEditedPrice = () => {
-    const price = parseInt(editPrice.replace(/[^\d]/g, ''));
-    if (price && price > 0) {
-      setSelectedPrice(price);
-      setSelectedStrategy("Custom");
-      setIsEditingPrice(false);
-      toast({
-        title: "Price Updated",
-        description: `Custom price set: ₹${price.toLocaleString()}`,
-      });
-    }
-  };
-
-  const handleCancelEdit = () => {
-    setIsEditingPrice(false);
-    setEditPrice(selectedPrice.toString());
+    toast({
+      title: "Price Selected",
+      description: `Using ${strategy} strategy: ₹${price.toLocaleString()}`,
+    });
   };
 
   const getConfidenceColor = (confidence: string) => {
@@ -136,78 +107,15 @@ export function ListingGeneration({
         </CardContent>
       </Card>
 
-      {/* Selected Price Display */}
+      {/* Pricing Strategies */}
       <Card>
         <CardHeader>
-          <CardTitle>Your Selected Price</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-between p-4 bg-green-50 border border-green-200 rounded-lg">
-            <div>
-              <div className="text-3xl font-bold text-green-600">
-                {isEditingPrice ? (
-                  <div className="flex items-center gap-2">
-                    <span className="text-green-600">₹</span>
-                    <Input
-                      type="text"
-                      value={editPrice}
-                      onChange={(e) => setEditPrice(e.target.value)}
-                      className="text-3xl font-bold border-none bg-transparent p-0 h-auto w-32"
-                      onKeyPress={(e) => {
-                        if (e.key === 'Enter') {
-                          handleSaveEditedPrice();
-                        } else if (e.key === 'Escape') {
-                          handleCancelEdit();
-                        }
-                      }}
-                      autoFocus
-                    />
-                  </div>
-                ) : (
-                  `₹${selectedPrice.toLocaleString()}`
-                )}
-              </div>
-              <p className="text-sm text-muted-foreground">
-                {selectedStrategy} Strategy
-              </p>
-            </div>
-            <div className="flex gap-2">
-              {isEditingPrice ? (
-                <>
-                  <Button size="sm" onClick={handleSaveEditedPrice}>
-                    Save
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={handleCancelEdit}>
-                    Cancel
-                  </Button>
-                </>
-              ) : (
-                <Button size="sm" variant="outline" onClick={handleEditPrice}>
-                  <Edit3 className="h-4 w-4 mr-1" />
-                  Edit Price
-                </Button>
-              )}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Pricing Strategy Options */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Choose Your Strategy</CardTitle>
+          <CardTitle>Three Pricing Strategies</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Quick Sale */}
-            <div 
-              className={`border rounded-lg p-4 transition-all cursor-pointer ${
-                selectedStrategy === "Quick Sale"
-                  ? "border-green-500 bg-green-50 ring-2 ring-green-200" 
-                  : "border-gray-200 hover:bg-muted/50"
-              }`}
-              onClick={() => handleSelectPrice(listingData.pricing.quickPrice, "Quick Sale")}
-            >
+            <div className="border rounded-lg p-4 hover:bg-muted/50 transition-colors">
               <div className="flex items-center gap-2 mb-2">
                 <Zap className="h-5 w-5 text-orange-500" />
                 <h4 className="font-semibold">Quick Sale</h4>
@@ -215,20 +123,21 @@ export function ListingGeneration({
               <div className="text-2xl font-bold text-orange-600 mb-2">
                 ₹{listingData.pricing.quickPrice.toLocaleString()}
               </div>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-muted-foreground mb-3">
                 Sell within 1-2 days. Price for immediate cash flow.
               </p>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="w-full"
+                onClick={() => handleSelectPrice(listingData.pricing.quickPrice, "Quick Sale")}
+              >
+                Use This Price
+              </Button>
             </div>
 
             {/* Recommended */}
-            <div 
-              className={`border-2 rounded-lg p-4 transition-all cursor-pointer ${
-                selectedStrategy === "Recommended"
-                  ? "border-green-500 bg-green-50 ring-2 ring-green-200" 
-                  : "border-gray-200 hover:bg-muted/50"
-              }`}
-              onClick={() => handleSelectPrice(listingData.pricing.medianPrice, "Recommended")}
-            >
+            <div className="border-2 border-green-200 rounded-lg p-4 bg-green-50 hover:bg-green-100 transition-colors">
               <div className="flex items-center gap-2 mb-2">
                 <Clock className="h-5 w-5 text-green-500" />
                 <h4 className="font-semibold">Recommended</h4>
@@ -237,20 +146,20 @@ export function ListingGeneration({
               <div className="text-2xl font-bold text-green-600 mb-2">
                 ₹{listingData.pricing.medianPrice.toLocaleString()}
               </div>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-muted-foreground mb-3">
                 Fair market price. Expect to sell within 1 week.
               </p>
+              <Button 
+                size="sm" 
+                className="w-full"
+                onClick={() => handleSelectPrice(listingData.pricing.medianPrice, "Recommended")}
+              >
+                Use This Price
+              </Button>
             </div>
 
             {/* Maximum Cash */}
-            <div 
-              className={`border rounded-lg p-4 transition-all cursor-pointer ${
-                selectedStrategy === "Maximum Cash"
-                  ? "border-green-500 bg-green-50 ring-2 ring-green-200" 
-                  : "border-gray-200 hover:bg-muted/50"
-              }`}
-              onClick={() => handleSelectPrice(listingData.pricing.maxPrice, "Maximum Cash")}
-            >
+            <div className="border rounded-lg p-4 hover:bg-muted/50 transition-colors">
               <div className="flex items-center gap-2 mb-2">
                 <TrendingUp className="h-5 w-5 text-blue-500" />
                 <h4 className="font-semibold">Maximum Cash</h4>
@@ -258,9 +167,17 @@ export function ListingGeneration({
               <div className="text-2xl font-bold text-blue-600 mb-2">
                 ₹{listingData.pricing.maxPrice.toLocaleString()}
               </div>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-muted-foreground mb-3">
                 Premium pricing. Be patient, may take 2-3 weeks.
               </p>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="w-full"
+                onClick={() => handleSelectPrice(listingData.pricing.maxPrice, "Maximum Cash")}
+              >
+                Use This Price
+              </Button>
             </div>
           </div>
         </CardContent>
@@ -314,11 +231,7 @@ export function ListingGeneration({
       {/* Action Buttons */}
       <div className="flex flex-col sm:flex-row gap-3 justify-center">
         {onPostToMarketplace && (
-          <Button 
-            className="flex items-center gap-2" 
-            size="lg"
-            onClick={onPostToMarketplace}
-          >
+          <Button className="flex items-center gap-2" size="lg">
             <ExternalLink className="h-4 w-4" />
             Post to OLX
           </Button>
