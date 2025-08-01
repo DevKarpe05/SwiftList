@@ -73,6 +73,8 @@ export default function SmartPricingForm({
   });
   const [extraInfo, setExtraInfo] = useState(detectedSpecs);
   const [pricingResult, setPricingResult] = useState<SmartPricingResult | null>(null);
+  const [selectedPriceOption, setSelectedPriceOption] = useState<'quick' | 'balanced' | 'max' | 'custom' | null>(null);
+  const [customPrice, setCustomPrice] = useState<string>("");
   const { toast } = useToast();
 
   // Structured product details state
@@ -680,7 +682,7 @@ export default function SmartPricingForm({
                     <Label className="text-xs text-slate-500 mb-1 block">{spec.label}</Label>
                     {spec.type === 'select' ? (
                       <div className="flex flex-wrap gap-1">
-                        {spec.options?.map((option) => (
+                        {spec.options?.map((option: string) => (
                           <button
                             key={option}
                             type="button"
@@ -758,11 +760,11 @@ export default function SmartPricingForm({
           </div>
         </div>
 
-        {/* Pricing Results */}
+        {/* Enhanced Pricing Results with Selection */}
         {pricingResult && (
           <div className="mt-6 p-4 bg-slate-50 rounded-lg">
-            <div className="flex items-center justify-between mb-3">
-              <h4 className="font-medium text-slate-900">AI Pricing Suggestion</h4>
+            <div className="flex items-center justify-between mb-4">
+              <h4 className="font-medium text-slate-900">AI Pricing Strategy</h4>
               <Badge 
                 variant={pricingResult.confidence === 'green' ? 'default' : 
                         pricingResult.confidence === 'amber' ? 'secondary' : 'destructive'}
@@ -774,84 +776,171 @@ export default function SmartPricingForm({
             
             <div className="space-y-3">
               {/* Quick Sale Option */}
-              <div className="flex items-center justify-between p-3 border rounded-lg hover:bg-slate-50 transition-colors">
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-sm font-medium text-slate-900">Quick Sale</span>
-                    <span className="font-bold text-green-600">₹{pricingResult.quickPrice?.toLocaleString()}</span>
+              <div 
+                className={`p-3 border-2 rounded-lg cursor-pointer transition-all ${
+                  selectedPriceOption === 'quick' 
+                    ? 'border-green-500 bg-green-50 ring-2 ring-green-200' 
+                    : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+                }`}
+                onClick={() => {
+                  setSelectedPriceOption('quick');
+                  onPriceUpdate(pricingResult.quickPrice || 0, pricingResult.confidenceScore || 0.7);
+                  toast({
+                    title: "Quick Sale selected!",
+                    description: `₹${pricingResult.quickPrice?.toLocaleString()} - Fast liquidation strategy`,
+                  });
+                }}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className={`text-sm font-medium ${selectedPriceOption === 'quick' ? 'text-green-700' : 'text-slate-900'}`}>
+                        ⚡ Quick Sale
+                      </span>
+                      <span className={`font-bold ${selectedPriceOption === 'quick' ? 'text-green-800' : 'text-slate-700'}`}>
+                        ₹{pricingResult.quickPrice?.toLocaleString()}
+                      </span>
+                    </div>
+                    <p className={`text-xs ${selectedPriceOption === 'quick' ? 'text-green-600' : 'text-slate-500'}`}>
+                      Sell within 24-48 hours • Fast cash needed
+                    </p>
                   </div>
-                  <p className="text-xs text-slate-500">Immediate liquidity (24-48 hours) - very aggressive</p>
+                  {selectedPriceOption === 'quick' && (
+                    <CheckCircle className="h-5 w-5 text-green-600" />
+                  )}
                 </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    onPriceUpdate(pricingResult.quickPrice || 0, pricingResult.confidenceScore || 0.7);
-                    toast({
-                      title: "Quick Sale pricing selected!",
-                      description: `Price updated to ₹${pricingResult.quickPrice?.toLocaleString()} for immediate liquidity`,
-                    });
-                  }}
-                  className="ml-3 text-xs"
-                >
-                  Use This
-                </Button>
               </div>
 
               {/* Balanced Option - Recommended */}
-              <div className="flex items-center justify-between p-3 border-2 border-purple-200 bg-purple-50 rounded-lg hover:bg-purple-100 transition-colors">
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-sm font-medium text-purple-700">Balanced</span>
-                    <Badge variant="secondary" className="text-xs px-2 py-0">Recommended</Badge>
-                    <span className="font-bold text-purple-900">₹{pricingResult.medianPrice?.toLocaleString()}</span>
+              <div 
+                className={`p-3 border-2 rounded-lg cursor-pointer transition-all ${
+                  selectedPriceOption === 'balanced' 
+                    ? 'border-green-500 bg-green-50 ring-2 ring-green-200' 
+                    : 'border-blue-200 bg-blue-50 hover:border-blue-300'
+                }`}
+                onClick={() => {
+                  setSelectedPriceOption('balanced');
+                  onPriceUpdate(pricingResult.medianPrice || 0, pricingResult.confidenceScore || 0.7);
+                  toast({
+                    title: "Balanced pricing selected!",
+                    description: `₹${pricingResult.medianPrice?.toLocaleString()} - Recommended fair market value`,
+                  });
+                }}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className={`text-sm font-medium ${selectedPriceOption === 'balanced' ? 'text-green-700' : 'text-blue-700'}`}>
+                        🎯 Balanced
+                      </span>
+                      <Badge variant="secondary" className="text-xs px-2 py-0">Recommended</Badge>
+                      <span className={`font-bold ${selectedPriceOption === 'balanced' ? 'text-green-800' : 'text-blue-800'}`}>
+                        ₹{pricingResult.medianPrice?.toLocaleString()}
+                      </span>
+                    </div>
+                    <p className={`text-xs ${selectedPriceOption === 'balanced' ? 'text-green-600' : 'text-blue-600'}`}>
+                      Fair market value • Sell within 5-7 days
+                    </p>
                   </div>
-                  <p className="text-xs text-purple-600">Fair market value (~7 days) - balanced approach</p>
+                  {selectedPriceOption === 'balanced' && (
+                    <CheckCircle className="h-5 w-5 text-green-600" />
+                  )}
                 </div>
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    onPriceUpdate(pricingResult.medianPrice || 0, pricingResult.confidenceScore || 0.7);
-                    toast({
-                      title: "Balanced pricing selected!",
-                      description: `Price updated to ₹${pricingResult.medianPrice?.toLocaleString()} for balanced approach`,
-                    });
-                  }}
-                  className="ml-3 text-xs flipbot-gradient"
-                >
-                  Use This
-                </Button>
               </div>
 
               {/* Max Cash Option */}
-              <div className="flex items-center justify-between p-3 border rounded-lg hover:bg-slate-50 transition-colors">
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-sm font-medium text-slate-900">Max Cash</span>
-                    <span className="font-bold text-orange-600">₹{pricingResult.maxPrice?.toLocaleString()}</span>
+              <div 
+                className={`p-3 border-2 rounded-lg cursor-pointer transition-all ${
+                  selectedPriceOption === 'max' 
+                    ? 'border-green-500 bg-green-50 ring-2 ring-green-200' 
+                    : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+                }`}
+                onClick={() => {
+                  setSelectedPriceOption('max');
+                  onPriceUpdate(pricingResult.maxPrice || 0, pricingResult.confidenceScore || 0.7);
+                  toast({
+                    title: "Max Cash selected!",
+                    description: `₹${pricingResult.maxPrice?.toLocaleString()} - Premium pricing for patient sellers`,
+                  });
+                }}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className={`text-sm font-medium ${selectedPriceOption === 'max' ? 'text-green-700' : 'text-slate-900'}`}>
+                        💰 Max Cash
+                      </span>
+                      <span className={`font-bold ${selectedPriceOption === 'max' ? 'text-green-800' : 'text-orange-600'}`}>
+                        ₹{pricingResult.maxPrice?.toLocaleString()}
+                      </span>
+                    </div>
+                    <p className={`text-xs ${selectedPriceOption === 'max' ? 'text-green-600' : 'text-slate-500'}`}>
+                      Premium pricing • Patient seller (2-3 weeks)
+                    </p>
                   </div>
-                  <p className="text-xs text-slate-500">Optimistic but possible (2-3 weeks) - patient seller</p>
+                  {selectedPriceOption === 'max' && (
+                    <CheckCircle className="h-5 w-5 text-green-600" />
+                  )}
                 </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    onPriceUpdate(pricingResult.maxPrice || 0, pricingResult.confidenceScore || 0.7);
-                    toast({
-                      title: "Max Cash pricing selected!",
-                      description: `Price updated to ₹${pricingResult.maxPrice?.toLocaleString()} for patient selling approach`,
-                    });
-                  }}
-                  className="ml-3 text-xs"
-                >
-                  Use This
-                </Button>
+              </div>
+
+              {/* Custom Price Option */}
+              <div 
+                className={`p-3 border-2 rounded-lg transition-all ${
+                  selectedPriceOption === 'custom' 
+                    ? 'border-green-500 bg-green-50 ring-2 ring-green-200' 
+                    : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className={`text-sm font-medium ${selectedPriceOption === 'custom' ? 'text-green-700' : 'text-slate-900'}`}>
+                        ⚙️ Custom Price
+                      </span>
+                      {selectedPriceOption === 'custom' && (
+                        <CheckCircle className="h-5 w-5 text-green-600" />
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="number"
+                        placeholder="Enter your price"
+                        value={customPrice}
+                        onChange={(e) => setCustomPrice(e.target.value)}
+                        onClick={() => setSelectedPriceOption('custom')}
+                        className={`w-40 h-8 text-sm ${selectedPriceOption === 'custom' ? 'border-green-500' : ''}`}
+                      />
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          const price = parseInt(customPrice.replace(/,/g, ''));
+                          if (price > 0) {
+                            setSelectedPriceOption('custom');
+                            onPriceUpdate(price, 0.8);
+                            toast({
+                              title: "Custom price set!",
+                              description: `₹${price.toLocaleString()} - Your custom pricing`,
+                            });
+                          }
+                        }}
+                        disabled={!customPrice || parseInt(customPrice.replace(/,/g, '')) <= 0}
+                        className="h-8 text-xs"
+                      >
+                        Set Price
+                      </Button>
+                    </div>
+                    <p className={`text-xs mt-1 ${selectedPriceOption === 'custom' ? 'text-green-600' : 'text-slate-500'}`}>
+                      Set your own price based on specific knowledge
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
             
             {pricingResult.appliedFactors && pricingResult.appliedFactors.length > 0 && (
-              <div className="mt-3 text-xs text-slate-500 border-t pt-2">
-                <strong>Analysis:</strong> {pricingResult.appliedFactors[0]?.description}
+              <div className="mt-4 text-xs text-slate-500 border-t pt-3">
+                <strong>AI Analysis:</strong> {pricingResult.appliedFactors[0]?.description}
               </div>
             )}
           </div>
