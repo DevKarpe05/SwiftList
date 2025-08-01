@@ -2,12 +2,11 @@ import { useState, useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiRequest } from "@/lib/queryClient";
-import { CloudUpload, Sparkles, Loader2, Zap, RotateCcw } from "lucide-react";
-import { ProgressiveListingFlow } from "./ProgressiveListingFlow";
+import { CloudUpload, Sparkles, Loader2, RotateCcw, Copy, ExternalLink, Check, TrendingUp } from "lucide-react";
+
 
 interface ClassificationResult {
   suggestions: Array<{
@@ -30,7 +29,7 @@ export default function ImageAutoListingFixed() {
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   const [classificationResult, setClassificationResult] = useState<ClassificationResult | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
-  const [activeTab, setActiveTab] = useState<string>("progressive");
+  const [copiedField, setCopiedField] = useState<string | null>(null);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -137,7 +136,24 @@ export default function ImageAutoListingFixed() {
 
   const handleStartOver = () => {
     clearFiles();
-    setActiveTab("progressive");
+  };
+
+  const copyToClipboard = async (text: string, field: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedField(field);
+      toast({
+        title: "Copied!",
+        description: `${field} copied to clipboard`,
+      });
+      setTimeout(() => setCopiedField(null), 2000);
+    } catch (err) {
+      toast({
+        title: "Copy failed",
+        description: "Please copy manually",
+        variant: "destructive",
+      });
+    }
   };
 
   const UploadInterface = () => (
@@ -240,14 +256,14 @@ export default function ImageAutoListingFixed() {
     </Card>
   );
 
-  // If we have results, show the progressive flow
-  if (classificationResult && activeTab === "progressive") {
+  // Single-screen interface - show results immediately
+  if (classificationResult) {
     return (
-      <div className="max-w-4xl mx-auto space-y-6">
+      <div className="max-w-6xl mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">Progressive Listing Flow</h1>
-            <p className="text-slate-600">Step-by-step guidance to create the perfect listing</p>
+            <h1 className="text-2xl font-bold text-slate-900">AI Analysis Complete</h1>
+            <p className="text-slate-600">Your optimized listing is ready</p>
           </div>
           <Button 
             variant="outline" 
@@ -259,23 +275,165 @@ export default function ImageAutoListingFixed() {
           </Button>
         </div>
         
-        <ProgressiveListingFlow
-          imageUrl={classificationResult.imageUrl}
-          aiAnalysis={{
-            brand: classificationResult.brand,
-            model: classificationResult.model,
-            category: classificationResult.category,
-            condition: 'good',
-            specifications: classificationResult.suggestions?.[0]?.modelGuess,
-          }}
-          onComplete={(listingData) => {
-            console.log('Progressive flow complete:', listingData);
-            toast({
-              title: "Listing Generated!",
-              description: "Your perfect listing is ready.",
-            });
-          }}
-        />
+        <div className="grid lg:grid-cols-2 gap-6">
+          {/* Left Column - Image and Recognition */}
+          <div className="space-y-6">
+            {/* Product Image */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Sparkles className="h-5 w-5 text-purple-600" />
+                  Product Analysis
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <img
+                    src={classificationResult.imageUrl}
+                    alt="Product"
+                    className="w-full h-64 object-cover rounded-lg border"
+                  />
+                  
+                  {/* AI Detection Results */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="p-3 bg-slate-50 rounded-lg">
+                      <p className="text-sm text-slate-600">Category</p>
+                      <p className="font-medium">{classificationResult.category}</p>
+                    </div>
+                    {classificationResult.brand && (
+                      <div className="p-3 bg-slate-50 rounded-lg">
+                        <p className="text-sm text-slate-600">Brand</p>
+                        <p className="font-medium">{classificationResult.brand}</p>
+                      </div>
+                    )}
+                    {classificationResult.model && (
+                      <div className="p-3 bg-slate-50 rounded-lg col-span-2">
+                        <p className="text-sm text-slate-600">Model</p>
+                        <p className="font-medium">{classificationResult.model}</p>
+                      </div>
+                    )}
+                  </div>
+                  
+                  <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                    High Confidence Detection
+                  </Badge>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Quick Pricing */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <TrendingUp className="h-5 w-5 text-green-600" />
+                  AI Pricing Analysis
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="p-4 bg-gradient-to-r from-green-50 to-blue-50 rounded-lg">
+                    <div className="text-center">
+                      <p className="text-sm text-slate-600 mb-2">Estimated Value</p>
+                      <p className="text-3xl font-bold text-slate-900">₹{classificationResult.price?.toLocaleString()}</p>
+                      <Badge variant="outline" className="mt-2 bg-green-50 text-green-700 border-green-200">
+                        High Confidence
+                      </Badge>
+                    </div>
+                  </div>
+                  
+                  <div className="grid grid-cols-3 gap-2 text-sm">
+                    <div className="text-center p-2 bg-red-50 rounded">
+                      <p className="text-red-700 font-medium">Quick Sale</p>
+                      <p className="text-red-800">₹{Math.round((classificationResult.price || 0) * 0.85).toLocaleString()}</p>
+                    </div>
+                    <div className="text-center p-2 bg-green-50 rounded">
+                      <p className="text-green-700 font-medium">Balanced</p>
+                      <p className="text-green-800">₹{(classificationResult.price || 0).toLocaleString()}</p>
+                    </div>
+                    <div className="text-center p-2 bg-blue-50 rounded">
+                      <p className="text-blue-700 font-medium">Max Value</p>
+                      <p className="text-blue-800">₹{Math.round((classificationResult.price || 0) * 1.15).toLocaleString()}</p>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Right Column - Generated Content */}
+          <div className="space-y-6">
+            {/* Title Suggestions */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Title Suggestions</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {classificationResult.suggestions.map((suggestion, index) => (
+                  <div 
+                    key={index}
+                    className="p-3 border rounded-lg hover:bg-slate-50 cursor-pointer group"
+                    onClick={() => copyToClipboard(suggestion.title, 'Title')}
+                  >
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-medium text-slate-900 flex-1">
+                        {suggestion.title}
+                      </h4>
+                      <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <Badge variant="outline" className="text-xs">
+                          {Math.round(suggestion.confidence * 100)}% match
+                        </Badge>
+                        {copiedField === 'Title' ? 
+                          <Check className="h-4 w-4 text-green-600" /> : 
+                          <Copy className="h-4 w-4 text-slate-400" />
+                        }
+                      </div>
+                    </div>
+                    <p className="text-sm text-slate-600 mt-1">{suggestion.modelGuess}</p>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            {/* Description */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between">
+                  AI-Generated Description
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => copyToClipboard(classificationResult.description, 'Description')}
+                    className="flex items-center gap-1"
+                  >
+                    {copiedField === 'Description' ? 
+                      <Check className="h-4 w-4 text-green-600" /> : 
+                      <Copy className="h-4 w-4" />
+                    }
+                    Copy
+                  </Button>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="prose prose-sm max-w-none">
+                  <p className="text-slate-700 leading-relaxed whitespace-pre-line">
+                    {classificationResult.description}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Quick Actions */}
+            <div className="flex gap-3">
+              <Button className="flex-1" size="lg">
+                <ExternalLink className="h-4 w-4 mr-2" />
+                Post to OLX
+              </Button>
+              <Button variant="outline" className="flex-1" size="lg">
+                Save Draft
+              </Button>
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
@@ -287,35 +445,7 @@ export default function ImageAutoListingFixed() {
         <p className="text-slate-600">Upload your product photos and let AI create perfect marketplace listings</p>
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="progressive" className="flex items-center gap-2">
-            <Zap className="h-4 w-4" />
-            Progressive Flow
-            <Badge variant="secondary" className="ml-1 text-xs">NEW</Badge>
-          </TabsTrigger>
-          <TabsTrigger value="classic">Classic Mode</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="progressive" className="space-y-6">
-          <div className="bg-gradient-to-r from-purple-50 to-blue-50 p-6 rounded-lg border">
-            <h3 className="font-semibold text-slate-900 mb-2">✨ Enhanced User Experience</h3>
-            <p className="text-slate-600 text-sm">
-              Our new progressive flow guides you step-by-step: <strong>Image → Recognition → Details → Generate → Perfect Output</strong>
-            </p>
-          </div>
-          <UploadInterface />
-        </TabsContent>
-
-        <TabsContent value="classic" className="space-y-6">
-          <div className="bg-amber-50 p-4 rounded-lg border border-amber-200">
-            <p className="text-amber-800 text-sm">
-              Classic mode provides the traditional all-in-one interface. For the best experience, try the new Progressive Flow!
-            </p>
-          </div>
-          <UploadInterface />
-        </TabsContent>
-      </Tabs>
+      <UploadInterface />
     </div>
   );
 }

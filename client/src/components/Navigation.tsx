@@ -27,13 +27,7 @@ export default function Navigation() {
               >
                 Upload
               </a>
-              <a 
-                href="/new-flow" 
-                className="text-slate-700 hover:text-purple-600 transition-colors font-medium flex items-center gap-1"
-              >
-                <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full">NEW</span>
-                Progressive Flow
-              </a>
+
               <a 
                 href="#dashboard-section" 
                 className="text-slate-700 hover:text-purple-600 transition-colors font-medium"
@@ -52,11 +46,11 @@ export default function Navigation() {
             {user && (
               <div className="flex items-center space-x-3">
                 <span className="text-sm font-medium text-slate-700">
-                  {(user as any).firstName || (user as any).email || 'User'}
+                  {user.firstName || user.email || 'User'}
                 </span>
-                {(user as any).profileImageUrl && (
+                {user.profileImageUrl && (
                   <img 
-                    src={(user as any).profileImageUrl} 
+                    src={user.profileImageUrl} 
                     alt="User avatar" 
                     className="w-8 h-8 rounded-full object-cover border border-slate-200" 
                   />
