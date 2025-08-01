@@ -33,6 +33,12 @@ export class AdaptivePricingService {
   private priceCache = new Map<string, PricingResult>();
   private cacheExpiry = 10 * 60 * 1000; // 10 minutes cache
   
+  // Clear cache to force fresh pricing
+  clearCache() {
+    this.priceCache.clear();
+    console.log('🗑️ Pricing cache cleared - fresh pricing will be generated');
+  }
+  
   async suggestPrice(input: AdaptivePricingInput): Promise<PricingResult> {
     // Simple cache key
     const cacheKey = `${input.brand}-${input.model}-${input.condition}-${input.category}`.toLowerCase().replace(/\s+/g, '-');
@@ -83,23 +89,24 @@ CONDITION IMPACT GUIDELINES:
 - Fair: 30-45% below new price
 - Needs Repair: 50-70% below new price
 
+LUXURY/HIGH-VALUE ITEM GUIDELINES:
+- Rolex, Omega, luxury watches: ₹2-15 lakhs depending on model and condition
+- Premium smartphones (iPhone Pro, Samsung Ultra): ₹50k-1.5 lakhs  
+- High-end laptops (MacBook Pro, gaming): ₹80k-3 lakhs
+- Luxury cars/bikes: Based on actual depreciated value, not generic formulas
+
 OUTPUT FORMAT (JSON only):
 {
-  "quickPrice": 45000,
-  "medianPrice": 50000,
-  "maxPrice": 55000,
-  "confidence": "green",
-  "confidenceScore": 0.9,
+  "quickPrice": [realistic quick sale price],
+  "medianPrice": [fair market value], 
+  "maxPrice": [premium asking price],
+  "confidence": "green|amber|red",
+  "confidenceScore": [0.0-1.0],
   "appliedFactors": [
     {
-      "factor": "Condition Assessment",
-      "impact": -15,
-      "description": "Good condition: 20% below new price of ₹62,500"
-    },
-    {
-      "factor": "Market Analysis", 
-      "impact": 5,
-      "description": "High demand for this model"
+      "factor": "Specific factor name",
+      "impact": [percentage impact],
+      "description": "Detailed explanation"
     }
   ]
 }`;
@@ -109,7 +116,9 @@ OUTPUT FORMAT (JSON only):
         messages: [
           {
             role: "system",
-            content: "You are FlipBot's pricing specialist. Analyze products systematically and return accurate Indian market pricing in JSON format only.",
+            content: `You are an expert pricing analyst for the Indian luxury and consumer goods market. You have deep knowledge of brand premiums, depreciation patterns, and actual resale values. For luxury items like Rolex watches, premium electronics, and high-value goods, you understand their true market worth and don't undervalue them.
+
+CRITICAL: For luxury brands and high-value items, research their actual Indian market prices. A Rolex watch, even used, typically sells for ₹2-15 lakhs depending on model. Don't apply generic depreciation formulas to luxury goods.`,
           },
           {
             role: "user",
@@ -117,7 +126,7 @@ OUTPUT FORMAT (JSON only):
           },
         ],
         response_format: { type: "json_object" },
-        temperature: 0.2, // Lower temperature for consistent pricing
+        temperature: 0.1, // Even lower for luxury pricing consistency
       });
 
       const content = response.choices[0].message.content;
@@ -175,3 +184,6 @@ OUTPUT FORMAT (JSON only):
 }
 
 export const adaptivePricingService = new AdaptivePricingService();
+
+// Clear cache on startup to ensure fresh pricing
+adaptivePricingService.clearCache();

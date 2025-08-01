@@ -199,8 +199,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         maxPrice: result.pricing.maxPrice,
         confidence: result.pricing.confidence,
         confidenceScore: result.modelConfidence,
-        compCount: result.pricing.compCount,
-        spread: result.pricing.spread,
+        compCount: comps.length,
+        method: 'advanced_comparables',
       });
     } catch (error) {
       console.error("Advanced pricing error:", error);
@@ -264,8 +264,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           
           return res.json(response);
         }
-      } catch (advancedError) {
-        console.log('🔄 Advanced pricing unavailable, using adaptive AI:', advancedError.message);
+      } catch (advancedError: any) {
+        console.log('🔄 Advanced pricing unavailable, using adaptive AI:', advancedError?.message || 'Unknown error');
       }
 
       // Fallback to adaptive AI pricing
