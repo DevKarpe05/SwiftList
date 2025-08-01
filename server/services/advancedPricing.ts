@@ -144,7 +144,7 @@ export class AdvancedPricingService {
     return 'low';
   }
 
-  private computePrices(comps: Comparable[], condition: string, momentumFactor: number = 1): {
+  computePrices(comps: Comparable[], condition: string, momentumFactor: number = 1): {
     quickPrice: number;
     balancedPrice: number;
     maxPrice: number;
@@ -153,6 +153,19 @@ export class AdvancedPricingService {
     compCount: number;
     spread: number;
   } {
+    if (comps.length === 0) {
+      // No marketplace data - return zero prices to indicate AI should research and price
+      return {
+        quickPrice: 0,
+        balancedPrice: 0,
+        maxPrice: 0,
+        conditionBase: 0,
+        confidence: 'low',
+        compCount: 0,
+        spread: 0
+      };
+    }
+
     const recentComps = this.filterByRecency(comps, 21);
     const cleaned = this.iqrFilter(recentComps.map(c => c.price));
     const weighted = this.weightListings(recentComps.filter(c => cleaned.includes(c.price)));
@@ -176,6 +189,78 @@ export class AdvancedPricingService {
       confidence,
       compCount,
       spread
+    };
+  }
+  
+  async researchBasedPricing(productInfo: string, condition: string, category: string): Promise<{
+    quickPrice: number;
+    balancedPrice: number;
+    maxPrice: number;
+    confidence: 'high' | 'medium' | 'low';
+    researchSummary: string;
+  }> {
+    const prompt = `You are an expert Indian resale market analyst. Research and price this product using your comprehensive knowledge of Indian marketplaces, brand values, and current market conditions.
+
+PRODUCT TO RESEARCH & PRICE:
+Product: ${productInfo}
+Category: ${category}
+Condition: ${condition}
+
+COMPREHENSIVE PRICING RESEARCH:
+1. Research the exact product brand, model, and specifications
+2. Analyze current Indian marketplace trends for this product type
+3. Consider brand reputation, demand, and depreciation patterns
+4. Factor in condition impact on resale value
+5. Account for regional pricing variations in India
+6. Evaluate supply/demand dynamics and seasonal factors
+
+PRICING METHODOLOGY:
+- Quick Sale: Aggressive pricing for immediate sale within 24-48 hours
+- Balanced Price: Fair market value for normal 7-14 day sale
+- Max Price: Patient seller pricing for 2-4 week timeline
+
+Consider:
+- Original retail price in India
+- Typical depreciation rates for this product type
+- Current market demand and supply
+- Brand premium and reputation
+- Condition-based adjustments
+- Regional market variations
+
+Provide realistic pricing that reflects what Indian buyers actually pay on OLX, Quikr, and similar platforms.
+
+Return JSON only:
+{
+  "quickPrice": number,
+  "balancedPrice": number, 
+  "maxPrice": number,
+  "confidence": "high|medium|low",
+  "researchSummary": "Brief summary of your research and pricing rationale"
+}`;
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [
+        {
+          role: "system",
+          content: "You are an expert in Indian resale market pricing with comprehensive knowledge of brands, products, and market dynamics. Research thoroughly and provide accurate pricing based on real market conditions."
+        },
+        {
+          role: "user",
+          content: prompt
+        }
+      ],
+      response_format: { type: "json_object" }
+    });
+
+    const result = JSON.parse(response.choices[0].message.content || '{}');
+    
+    return {
+      quickPrice: Math.round(result.quickPrice || 0),
+      balancedPrice: Math.round(result.balancedPrice || 0),
+      maxPrice: Math.round(result.maxPrice || 0),
+      confidence: result.confidence || 'medium',
+      researchSummary: result.researchSummary || 'AI research-based pricing'
     };
   }
 
@@ -230,8 +315,28 @@ Return JSON only:
 
     const identification = JSON.parse(aiResponse.choices[0].message.content || '{}');
 
-    // Compute pricing using the advanced statistical method
-    const pricing = this.computePrices(input.comps, input.condition);
+    // Compute pricing using the advanced statistical method if we have marketplace data
+    let pricing = this.computePrices(input.comps, input.condition);
+    
+    // If no marketplace data available, use AI research-based pricing with the identified product
+    if (pricing.balancedPrice === 0) {
+      console.log(`🧠 No marketplace data, using AI research for identified product: ${identification.modelGuess}`);
+      const researchPricing = await this.researchBasedPricing(
+        identification.modelGuess || input.model_hint || 'unknown product',
+        input.condition,
+        input.category
+      );
+      
+      pricing = {
+        quickPrice: researchPricing.quickPrice,
+        balancedPrice: researchPricing.balancedPrice,
+        maxPrice: researchPricing.maxPrice,
+        conditionBase: researchPricing.balancedPrice,
+        confidence: researchPricing.confidence,
+        compCount: 0,
+        spread: 0
+      };
+    }
 
     return {
       modelGuess: identification.modelGuess || 'Unknown Product',
@@ -270,29 +375,15 @@ Return JSON only:
         return comparables;
       }
       
-      // Fallback to mock data if scraping fails or returns insufficient results
-      console.log('Insufficient real data, using fallback mock data');
-      const mockComps: Comparable[] = [
-        { price: 25000, age_days: 2, condition: 'like-new', region: 'Mumbai', posted_at: '2025-01-28T10:00:00Z', is_sold: false },
-        { price: 23000, age_days: 5, condition: 'good', region: 'Mumbai', posted_at: '2025-01-25T15:30:00Z', is_sold: true },
-        { price: 27000, age_days: 8, condition: 'new', region: 'Delhi', posted_at: '2025-01-22T09:15:00Z', is_sold: false },
-        { price: 22000, age_days: 12, condition: 'good', region: 'Bangalore', posted_at: '2025-01-18T14:20:00Z', is_sold: true },
-        { price: 26000, age_days: 15, condition: 'like-new', region: 'Mumbai', posted_at: '2025-01-15T11:45:00Z', is_sold: false },
-      ];
-      return mockComps;
+      // Return empty array if insufficient real data - let AI handle pricing without comparables
+      console.log('Insufficient real data, proceeding without marketplace comparables');
+      return [];
       
     } catch (error) {
       console.error('Error fetching comparables:', error);
       
-      // Fallback to mock data on error
-      const mockComps: Comparable[] = [
-        { price: 25000, age_days: 2, condition: 'like-new', region: 'Mumbai', posted_at: '2025-01-28T10:00:00Z', is_sold: false },
-        { price: 23000, age_days: 5, condition: 'good', region: 'Mumbai', posted_at: '2025-01-25T15:30:00Z', is_sold: true },
-        { price: 27000, age_days: 8, condition: 'new', region: 'Delhi', posted_at: '2025-01-22T09:15:00Z', is_sold: false },
-        { price: 22000, age_days: 12, condition: 'good', region: 'Bangalore', posted_at: '2025-01-18T14:20:00Z', is_sold: true },
-        { price: 26000, age_days: 15, condition: 'like-new', region: 'Mumbai', posted_at: '2025-01-15T11:45:00Z', is_sold: false },
-      ];
-      return mockComps;
+      // Return empty array on error - let AI research and price without marketplace data
+      return [];
     }
   }
 }

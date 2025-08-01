@@ -238,49 +238,119 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Adaptive pricing endpoint - fully LLM-driven
+  // Smart pricing endpoint - combines marketplace scraping with AI analysis
   app.post('/api/smart-pricing', isAuthenticated, async (req: any, res) => {
     try {
-      const { adaptivePricingService } = await import('./services/adaptivePricing');
+      const { advancedPricingService } = await import('./services/advancedPricing');
       
-      // Clear cache if requested (for testing)
-      if (req.query.clearCache === 'true') {
-        adaptivePricingService.clearCache();
-      }
+      const { image_url, category, model_hint, condition, location, productName, brand, model } = req.body;
       
-      const pricingInput = {
-        productName: req.body.productName || 'Unknown Product',
-        category: req.body.category || 'general',
-        condition: req.body.condition || 'good',
-        brand: req.body.brand,
-        model: req.body.model,
-        additionalInfo: req.body.additionalInfo,
-      };
+      // Create search query for marketplace scraping
+      const searchQuery = [brand, model, productName, model_hint]
+        .filter(Boolean)
+        .join(' ')
+        .trim() || 'product';
+      
+      console.log(`🔍 Smart pricing for: "${searchQuery}"`);
+      
+      // Fetch real marketplace comparables
+      const comps = await advancedPricingService.fetchComparables(
+        searchQuery,
+        category || 'general',
+        location || 'mumbai'
+      );
 
-      console.log('📊 PRICING INPUT:', pricingInput);
-      const result = await adaptivePricingService.suggestPrice(pricingInput);
-      
-      // Return the adaptive pricing result directly
-      const response = {
-        ...result,
-        // Add some backward compatibility fields
-        suggestedPrice: result.medianPrice,
-        priceRange: {
-          min: result.quickPrice,
-          max: result.maxPrice
-        },
-        reasoning: result.appliedFactors.map(f => f.description).join(', '),
-        missingCriticalAttributes: [],
-        needsUserInput: false,
-        recommendedStrategy: 'balanced' as const,
-        sellingTimeEstimate: result.confidenceScore > 0.8 ? '3-7 days' : '1-2 weeks',
-      };
-      
-      res.json(response);
+      // If we have an image, use the advanced pricing with image analysis
+      if (image_url) {
+        const result = await advancedPricingService.generateAdvancedPricing({
+          image_url,
+          category: category || 'general',
+          model_hint: searchQuery,
+          condition: condition || 'good',
+          location: location || 'Mumbai',
+          comps
+        });
+
+        res.json({
+          ...result,
+          // Format for UI compatibility
+          quickPrice: result.pricing.quickPrice,
+          medianPrice: result.pricing.balancedPrice,
+          maxPrice: result.pricing.maxPrice,
+          confidence: result.pricing.confidence,
+          confidenceScore: result.modelConfidence,
+          compCount: result.pricing.compCount,
+          spread: result.pricing.spread,
+          appliedFactors: [
+            {
+              factor: "marketplace_analysis",
+              impact: comps.length,
+              description: `Analyzed ${comps.length} real marketplace comparables from OLX/Quikr`
+            },
+            {
+              factor: "ai_model_identification",
+              impact: Math.round(result.modelConfidence * 100),
+              description: `AI identified: ${result.modelGuess} with ${Math.round(result.modelConfidence * 100)}% confidence`
+            }
+          ]
+        });
+      } else {
+        // Fallback to text-based analysis without image
+        const pricing = advancedPricingService.computePrices(comps, condition || 'good');
+        
+        // If no marketplace data available, use AI research-based pricing
+        if (pricing.balancedPrice === 0) {
+          console.log(`🧠 No marketplace data found, using AI research for: ${searchQuery}`);
+          const researchPricing = await advancedPricingService.researchBasedPricing(
+            searchQuery,
+            condition || 'good',
+            category || 'general'
+          );
+          
+          res.json({
+            quickPrice: researchPricing.quickPrice,
+            medianPrice: researchPricing.balancedPrice,
+            maxPrice: researchPricing.maxPrice,
+            confidence: researchPricing.confidence,
+            confidenceScore: researchPricing.confidence === 'high' ? 0.9 : researchPricing.confidence === 'medium' ? 0.7 : 0.5,
+            compCount: 0,
+            spread: 0,
+            appliedFactors: [
+              {
+                factor: "ai_research_pricing",
+                impact: 100,
+                description: `AI research-based pricing: ${researchPricing.researchSummary}`
+              },
+              {
+                factor: "no_marketplace_data",
+                impact: -50,
+                description: "No marketplace comparables found - pricing based on AI research of web data"
+              }
+            ]
+          });
+        } else {
+          res.json({
+            quickPrice: pricing.quickPrice,
+            medianPrice: pricing.balancedPrice,
+            maxPrice: pricing.maxPrice,
+            confidence: pricing.confidence,
+            confidenceScore: pricing.confidence === 'high' ? 0.9 : pricing.confidence === 'medium' ? 0.7 : 0.5,
+            compCount: pricing.compCount,
+            spread: pricing.spread,
+            appliedFactors: [
+              {
+                factor: "marketplace_analysis",
+                impact: comps.length,
+                description: `Analyzed ${comps.length} real marketplace comparables from OLX/Quikr`
+              }
+            ]
+          });
+        }
+      }
     } catch (error) {
-      console.error("Adaptive pricing error:", error);
+      console.error("Smart pricing error:", error);
       res.status(500).json({ 
-        message: error instanceof Error ? error.message : "Failed to calculate pricing" 
+        message: error instanceof Error ? error.message : "Failed to calculate smart pricing" 
       });
     }
   });
