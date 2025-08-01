@@ -210,11 +210,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Adaptive pricing endpoint - fully LLM-driven
+  // Enhanced smart pricing endpoint with hybrid approach
   app.post('/api/smart-pricing', isAuthenticated, async (req: any, res) => {
     try {
-      const { adaptivePricingService } = await import('./services/adaptivePricing');
-      
       const pricingInput = {
         productName: req.body.productName || 'Unknown Product',
         category: req.body.category || 'general',
@@ -224,12 +222,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
         additionalInfo: req.body.additionalInfo,
       };
 
+      // Try advanced pricing with real comparables first
+      try {
+        const { advancedPricingService } = await import('./services/advancedPricing');
+        const searchQuery = `${pricingInput.brand || ''} ${pricingInput.model || ''} ${pricingInput.productName}`.trim();
+        
+        const comparables = await advancedPricingService.fetchComparables(
+          searchQuery, 
+          pricingInput.category
+        );
+        
+        if (comparables.length >= 2) {
+          console.log(`🎯 Using advanced pricing with ${comparables.length} comparables`);
+          const advancedResult = await advancedPricingService.generateAdvancedPricing({
+            image_url: '', // Text-only analysis for now
+            category: pricingInput.category,
+            model_hint: searchQuery,
+            condition: pricingInput.condition,
+            location: 'Mumbai',
+            comps: comparables
+          });
+
+          const response = {
+            quickPrice: advancedResult.pricing.quickPrice,
+            medianPrice: advancedResult.pricing.balancedPrice,
+            maxPrice: advancedResult.pricing.maxPrice,
+            confidence: advancedResult.pricing.confidence,
+            confidenceScore: advancedResult.modelConfidence,
+            appliedFactors: advancedResult.appliedFactors,
+            finalPrice: advancedResult.pricing.balancedPrice,
+            method: 'advanced_comparables',
+            // Backward compatibility
+            suggestedPrice: advancedResult.pricing.balancedPrice,
+            priceRange: {
+              min: advancedResult.pricing.quickPrice,
+              max: advancedResult.pricing.maxPrice
+            },
+            reasoning: advancedResult.pricing.reasoning,
+            sellingTimeEstimate: advancedResult.modelConfidence > 0.8 ? '3-7 days' : '1-2 weeks',
+          };
+          
+          return res.json(response);
+        }
+      } catch (advancedError) {
+        console.log('🔄 Advanced pricing unavailable, using adaptive AI:', advancedError.message);
+      }
+
+      // Fallback to adaptive AI pricing
+      const { adaptivePricingService } = await import('./services/adaptivePricing');
       const result = await adaptivePricingService.suggestPrice(pricingInput);
       
-      // Return the adaptive pricing result directly
       const response = {
         ...result,
-        // Add some backward compatibility fields
+        method: 'adaptive_ai',
+        // Backward compatibility fields
         suggestedPrice: result.medianPrice,
         priceRange: {
           min: result.quickPrice,
@@ -244,7 +290,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json(response);
     } catch (error) {
-      console.error("Adaptive pricing error:", error);
+      console.error("Smart pricing error:", error);
       res.status(500).json({ 
         message: error instanceof Error ? error.message : "Failed to calculate pricing" 
       });

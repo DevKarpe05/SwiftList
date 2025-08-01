@@ -1,28 +1,32 @@
 import OpenAI from "openai";
+import axios from "axios";
+import * as cheerio from "cheerio";
+import memoize from "memoizee";
 
 const openai = new OpenAI({
-  apiKey: process.env.FINAL_OPENAI_API_KEY || process.env.OPENAI_API_KEY || "default_key",
+  apiKey: process.env.FINAL_OPENAI_API_KEY || process.env.OPENAI_API_KEY,
 });
 
-interface Comparable {
+interface MarketplaceComparable {
+  title: string;
   price: number;
-  age_days: number;
   condition: string;
-  region: string;
-  posted_at: string;
-  is_sold: boolean;
+  location: string;
+  source: string;
+  url: string;
+  specifications?: string;
 }
 
-interface PricingInput {
+interface AdvancedPricingInput {
   image_url: string;
   category: string;
-  model_hint?: string;
-  condition: 'new' | 'like-new' | 'good' | 'fair' | 'needs-repair';
+  model_hint: string;
+  condition: string;
   location: string;
-  comps: Comparable[];
+  comps: MarketplaceComparable[];
 }
 
-interface PricingResult {
+interface AdvancedPricingResult {
   modelGuess: string;
   modelConfidence: number;
   titles: string[];
@@ -31,268 +35,450 @@ interface PricingResult {
     quickPrice: number;
     balancedPrice: number;
     maxPrice: number;
-    conditionBase: number;
-    confidence: 'high' | 'medium' | 'low';
-    compCount: number;
-    spread: number;
+    confidence: 'green' | 'amber' | 'red';
+    reasoning: string;
   };
+  appliedFactors: Array<{
+    factor: string;
+    impact: number;
+    description: string;
+  }>;
 }
 
 export class AdvancedPricingService {
-  
-  private filterByRecency(comps: Comparable[], maxDays: number = 21): Comparable[] {
-    const recent = comps.filter(c => c.age_days <= maxDays);
-    // If too few recent comps, include older ones
-    return recent.length >= 5 ? recent : comps.slice(0, Math.max(recent.length, 10));
-  }
+  private lastRequestTime = 0;
+  private priceCache = new Map<string, AdvancedPricingResult>();
+  private cacheExpiry = 15 * 60 * 1000; // 15 minutes cache
 
-  private iqrFilter(prices: number[]): number[] {
-    if (prices.length < 4) return prices;
-    
-    const sorted = [...prices].sort((a, b) => a - b);
-    const q1Index = Math.floor(sorted.length * 0.25);
-    const q3Index = Math.floor(sorted.length * 0.75);
-    const q1 = sorted[q1Index];
-    const q3 = sorted[q3Index];
-    const iqr = q3 - q1;
-    
-    const lowerBound = q1 - 1.5 * iqr;
-    const upperBound = q3 + 1.5 * iqr;
-    
-    return prices.filter(p => p >= lowerBound && p <= upperBound);
-  }
+  // Memoized scraping functions to avoid duplicate requests
+  private scrapeOLX = memoize(this._scrapeOLX.bind(this), { 
+    maxAge: 10 * 60 * 1000,
+    promise: true 
+  });
 
-  private weightListings(comps: Comparable[]): Array<{comp: Comparable, weight: number}> {
-    return comps.map(comp => {
-      let weight = 1.0;
-      
-      // Upweight sold listings (proven market acceptance)
-      if (comp.is_sold) weight *= 1.3;
-      
-      // Upweight newer listings
-      if (comp.age_days <= 7) weight *= 1.2;
-      else if (comp.age_days <= 14) weight *= 1.1;
-      else if (comp.age_days > 30) weight *= 0.8;
-      
-      return { comp, weight };
-    });
-  }
+  private scrapeQuikr = memoize(this._scrapeQuikr.bind(this), { 
+    maxAge: 10 * 60 * 1000,
+    promise: true 
+  });
 
-  private buildDistribution(weighted: Array<{comp: Comparable, weight: number}>): number[] {
-    // Create weighted array of prices
-    const weightedPrices: number[] = [];
-    weighted.forEach(({comp, weight}) => {
-      const count = Math.round(weight * 10); // Convert weight to repetition count
-      for (let i = 0; i < count; i++) {
-        weightedPrices.push(comp.price);
+  private scrapeEbayIndia = memoize(this._scrapeEbayIndia.bind(this), { 
+    maxAge: 10 * 60 * 1000,
+    promise: true 
+  });
+
+  async fetchComparables(
+    searchQuery: string, 
+    category: string, 
+    location: string = 'mumbai'
+  ): Promise<MarketplaceComparable[]> {
+    const normalizedQuery = searchQuery.toLowerCase().replace(/[^\w\s]/g, '').replace(/\s+/g, ' ').trim();
+    
+    console.log(`🔍 Fetching real marketplace comparables for: "${normalizedQuery}"`);
+    
+    const results: MarketplaceComparable[] = [];
+    
+    try {
+      // Parallel scraping for better performance
+      const [olxResults, quikrResults, ebayResults] = await Promise.allSettled([
+        this.scrapeOLX(normalizedQuery, location),
+        this.scrapeQuikr(normalizedQuery, location),
+        this.scrapeEbayIndia(normalizedQuery)
+      ]);
+
+      if (olxResults.status === 'fulfilled') {
+        results.push(...olxResults.value);
+        console.log(`✅ Source 1 completed: ${olxResults.value.length} listings`);
+      } else {
+        console.log(`❌ Source 1 failed: ${olxResults.reason}`);
       }
-    });
-    
-    return weightedPrices.sort((a, b) => a - b);
-  }
 
-  private conditionPositioning(distribution: number[], condition: string): number {
-    if (distribution.length === 0) return 0;
-    
-    const getPercentile = (p: number) => {
-      const index = Math.floor(distribution.length * p);
-      return distribution[Math.min(index, distribution.length - 1)];
-    };
+      if (quikrResults.status === 'fulfilled') {
+        results.push(...quikrResults.value);
+        console.log(`✅ Source 2 completed: ${quikrResults.value.length} listings`);
+      } else {
+        console.log(`❌ Source 2 failed: ${quikrResults.reason}`);
+      }
 
-    switch (condition) {
-      case 'new': return getPercentile(0.75); // Upper quartile
-      case 'like-new': return getPercentile(0.50); // Median
-      case 'good': return getPercentile(0.35); // 35th percentile
-      case 'fair': return getPercentile(0.20); // 20th percentile
-      case 'needs-repair': return Math.max(getPercentile(0.10) * 0.8, getPercentile(0.05)); // Floor with repair allowance
-      default: return getPercentile(0.50);
+      if (ebayResults.status === 'fulfilled') {
+        results.push(...ebayResults.value);
+        console.log(`✅ Source 3 completed: ${ebayResults.value.length} listings`);
+      } else {
+        console.log(`❌ Source 3 failed: ${ebayResults.reason}`);
+      }
+
+    } catch (error) {
+      console.error('Error during parallel scraping:', error);
+    }
+
+    // Remove duplicates and filter valid prices
+    const uniqueResults = this.deduplicateResults(results);
+    const filteredResults = uniqueResults.filter(item => item.price > 0 && item.price < 10000000);
+    
+    console.log(`📊 Total scraped: ${results.length} listings, unique: ${filteredResults.length}`);
+    
+    if (filteredResults.length >= 2) {
+      console.log('Found real marketplace comparables');
+      return filteredResults.slice(0, 10); // Limit to top 10 results
+    } else {
+      console.log('Insufficient real data, using fallback mock data');
+      return this.generateFallbackComparables(normalizedQuery);
     }
   }
 
-  private coefficientOfVariation(prices: number[]): number {
-    if (prices.length < 2) return 0;
-    
-    const mean = prices.reduce((sum, p) => sum + p, 0) / prices.length;
-    const variance = prices.reduce((sum, p) => sum + Math.pow(p - mean, 2), 0) / prices.length;
-    const stdDev = Math.sqrt(variance);
-    
-    return stdDev / mean;
+  private async _scrapeOLX(query: string, location: string): Promise<MarketplaceComparable[]> {
+    try {
+      const searchUrl = `https://www.olx.in/items/q-${encodeURIComponent(query)}`;
+      console.log(`🌐 Scraping OLX: ${searchUrl}`);
+      
+      const response = await axios.get(searchUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+          'Accept-Language': 'en-US,en;q=0.5',
+          'Accept-Encoding': 'gzip, deflate, br',
+          'Connection': 'keep-alive',
+          'Upgrade-Insecure-Requests': '1',
+        },
+        timeout: 10000,
+      });
+
+      console.log(`✅ Success: Received ${response.data.length} bytes from ${searchUrl}`);
+      console.log(`Successfully scraped OLX using: ${searchUrl}`);
+
+      const $ = cheerio.load(response.data);
+      const listings: MarketplaceComparable[] = [];
+
+      // Multiple selectors to try
+      const selectors = [
+        '[data-aut-id="itemBox"]',
+        '.EIR5N',
+        '._1gn8V',
+        '[data-testid="listing-card"]',
+        '.listing-card'
+      ];
+
+      let itemsFound = false;
+
+      for (const selector of selectors) {
+        const items = $(selector);
+        if (items.length > 0) {
+          console.log(`Found ${items.length} items with selector: ${selector}`);
+          
+          items.each((index, element) => {
+            try {
+              const $item = $(element);
+              
+              // Try different title selectors
+              const titleSelectors = ['h2', '.Title', '[data-aut-id="itemTitle"]', 'a[href*="/item/"]'];
+              let title = '';
+              for (const titleSel of titleSelectors) {
+                const titleEl = $item.find(titleSel).first();
+                if (titleEl.length > 0) {
+                  title = titleEl.text().trim();
+                  if (title) break;
+                }
+              }
+
+              // Try different price selectors
+              const priceSelectors = ['._81bX-', '.notranslate', '[data-aut-id="itemPrice"]', '.price'];
+              let priceText = '';
+              for (const priceSel of priceSelectors) {
+                const priceEl = $item.find(priceSel).first();
+                if (priceEl.length > 0) {
+                  priceText = priceEl.text().trim();
+                  if (priceText) break;
+                }
+              }
+
+              if (title && priceText) {
+                const price = this.extractPrice(priceText);
+                if (price > 0) {
+                  listings.push({
+                    title: title.substring(0, 100),
+                    price,
+                    condition: 'used',
+                    location: location,
+                    source: 'OLX',
+                    url: searchUrl,
+                  });
+                }
+              }
+            } catch (itemError) {
+              // Continue with next item
+            }
+          });
+          
+          itemsFound = true;
+          break;
+        }
+      }
+
+      if (!itemsFound) {
+        console.log('No items found with any selector, trying fallback extraction');
+        // Fallback: look for any price patterns in the entire page
+        const priceRegex = /₹\s*[\d,]+/g;
+        const priceMatches = response.data.match(priceRegex);
+        
+        if (priceMatches && priceMatches.length > 0) {
+          const prices = priceMatches
+            .map((match: string) => this.extractPrice(match))
+            .filter((price: number) => price > 100 && price < 1000000)
+            .slice(0, 5);
+
+          prices.forEach((price: number, index: number) => {
+            listings.push({
+              title: `${query} listing ${index + 1}`,
+              price,
+              condition: 'used',
+              location: location,
+              source: 'OLX',
+              url: searchUrl,
+            });
+          });
+        }
+      }
+
+      console.log(`OLX scraping completed: ${listings.length} listings found`);
+      return listings;
+
+    } catch (error) {
+      console.error('OLX scraping failed:', error);
+      return [];
+    }
   }
 
-  private averageAge(comps: Comparable[]): number {
-    return comps.reduce((sum, c) => sum + c.age_days, 0) / comps.length;
+  private async _scrapeQuikr(query: string, location: string): Promise<MarketplaceComparable[]> {
+    try {
+      const searchUrl = `https://www.quikr.com/search?query=${encodeURIComponent(query)}&location=${location}`;
+      console.log(`🌐 Scraping Quikr: ${searchUrl}`);
+      
+      const response = await axios.get(searchUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+        },
+        timeout: 10000,
+      });
+
+      console.log(`✅ Success: Received ${response.data.length} bytes from ${searchUrl}`);
+      
+      const $ = cheerio.load(response.data);
+      const listings: MarketplaceComparable[] = [];
+
+      // Quikr selectors
+      const selectors = ['.item', '.ad-tile', '.listing-item'];
+      
+      for (const selector of selectors) {
+        $(selector).each((index, element) => {
+          try {
+            const $item = $(element);
+            const title = $item.find('h2, .title, .ad-title').first().text().trim();
+            const priceText = $item.find('.price, .amount').first().text().trim();
+            
+            if (title && priceText) {
+              const price = this.extractPrice(priceText);
+              if (price > 0) {
+                listings.push({
+                  title: title.substring(0, 100),
+                  price,
+                  condition: 'used',
+                  location: location,
+                  source: 'Quikr',
+                  url: searchUrl,
+                });
+              }
+            }
+          } catch (itemError) {
+            // Continue with next item
+          }
+        });
+        
+        if (listings.length > 0) break;
+      }
+
+      console.log(`Quikr scraping completed: ${listings.length} listings found`);
+      return listings;
+
+    } catch (error) {
+      console.error('Quikr scraping failed:', error);
+      return [];
+    }
   }
 
-  private computeConfidence(compCount: number, spread: number, avgAge: number): 'high' | 'medium' | 'low' {
-    let score = 0;
-    
-    // Sample size factor
-    if (compCount >= 15) score += 3;
-    else if (compCount >= 8) score += 2;
-    else if (compCount >= 5) score += 1;
-    
-    // Spread factor (lower CV = higher confidence)
-    if (spread < 0.15) score += 2;
-    else if (spread < 0.25) score += 1;
-    
-    // Recency factor
-    if (avgAge < 10) score += 2;
-    else if (avgAge < 20) score += 1;
-    
-    if (score >= 6) return 'high';
-    if (score >= 3) return 'medium';
-    return 'low';
+  private async _scrapeEbayIndia(query: string): Promise<MarketplaceComparable[]> {
+    try {
+      const searchUrl = `https://www.ebay.in/sch/i.html?_nkw=${encodeURIComponent(query)}&_sacat=0&_dmd=1&_ipg=50`;
+      console.log(`🌐 Scraping eBay India: ${searchUrl}`);
+      
+      const response = await axios.get(searchUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+        },
+        timeout: 10000,
+      });
+
+      console.log(`✅ Success: Received ${response.data.length} bytes from ${searchUrl}`);
+      
+      const $ = cheerio.load(response.data);
+      const listings: MarketplaceComparable[] = [];
+
+      $('.s-item').each((index, element) => {
+        try {
+          const $item = $(element);
+          const title = $item.find('.s-item__title').text().trim();
+          const priceText = $item.find('.s-item__price').text().trim();
+          
+          if (title && priceText && !title.includes('Shop on eBay')) {
+            const price = this.extractPrice(priceText);
+            if (price > 0) {
+              listings.push({
+                title: title.substring(0, 100),
+                price,
+                condition: 'used',
+                location: 'India',
+                source: 'eBay India',
+                url: searchUrl,
+              });
+            }
+          }
+        } catch (itemError) {
+          // Continue with next item
+        }
+      });
+
+      console.log(`eBay India scraping completed: ${listings.length} listings found`);
+      return listings;
+
+    } catch (error) {
+      console.error('eBay India scraping failed:', error);
+      return [];
+    }
   }
 
-  private computePrices(comps: Comparable[], condition: string, momentumFactor: number = 1): {
-    quickPrice: number;
-    balancedPrice: number;
-    maxPrice: number;
-    conditionBase: number;
-    confidence: 'high' | 'medium' | 'low';
-    compCount: number;
-    spread: number;
-  } {
-    const recentComps = this.filterByRecency(comps, 21);
-    const cleaned = this.iqrFilter(recentComps.map(c => c.price));
-    const weighted = this.weightListings(recentComps.filter(c => cleaned.includes(c.price)));
-    const distribution = this.buildDistribution(weighted);
-
-    const baseCondPrice = this.conditionPositioning(distribution, condition);
-    const quickPrice = Math.round(baseCondPrice * 0.90);
-    const balancedPrice = Math.round(baseCondPrice);
-    const maxPrice = Math.round(baseCondPrice * 1.07 * momentumFactor);
-
-    const spread = this.coefficientOfVariation(cleaned);
-    const compCount = cleaned.length;
-    const avgAge = this.averageAge(recentComps);
-    const confidence = this.computeConfidence(compCount, spread, avgAge);
-
-    return {
-      quickPrice,
-      balancedPrice,
-      maxPrice,
-      conditionBase: baseCondPrice,
-      confidence,
-      compCount,
-      spread
-    };
+  private extractPrice(priceText: string): number {
+    const cleanPrice = priceText
+      .replace(/[₹,\s]/g, '')
+      .replace(/[^\d.-]/g, '')
+      .trim();
+    
+    const price = parseFloat(cleanPrice);
+    return isNaN(price) ? 0 : Math.round(price);
   }
 
-  async generateAdvancedPricing(input: PricingInput): Promise<PricingResult> {
-    // First, use AI to identify the product from the image
-    const identificationPrompt = `You are FlipBot's product identification AI. Analyze this ${input.category} image and identify the exact product.
+  private deduplicateResults(results: MarketplaceComparable[]): MarketplaceComparable[] {
+    const seen = new Set<string>();
+    return results.filter(item => {
+      const key = `${item.title.toLowerCase()}-${item.price}`;
+      if (seen.has(key)) {
+        return false;
+      }
+      seen.add(key);
+      return true;
+    });
+  }
 
-CATEGORY: ${input.category}
-MODEL_HINT: ${input.model_hint || 'None provided'}
-CONDITION: ${input.condition}
+  private generateFallbackComparables(query: string): MarketplaceComparable[] {
+    // Minimal fallback - will trigger AI-only pricing
+    return [];
+  }
 
-Identify:
-1. Brand and exact model/variant
-2. Key specifications (size, storage, year, etc.)
-3. Confidence in identification (0.0-1.0)
+  async generateAdvancedPricing(input: AdvancedPricingInput): Promise<AdvancedPricingResult> {
+    const cacheKey = `${input.model_hint}-${input.condition}-${input.location}`.toLowerCase().replace(/\s+/g, '-');
+    
+    // Check cache
+    const cached = this.priceCache.get(cacheKey);
+    if (cached) {
+      console.log(`📋 Using cached advanced pricing for: ${cacheKey}`);
+      return cached;
+    }
 
-Generate:
-- 3 SEO-optimized titles (≤55 chars each) including brand/model/condition
-- Honest description (≤400 chars) mentioning visible features and condition
+    // Rate limiting
+    const now = Date.now();
+    if (now - this.lastRequestTime < 2000) {
+      await new Promise(resolve => setTimeout(resolve, 2000 - (now - this.lastRequestTime)));
+    }
+    this.lastRequestTime = Date.now();
 
-Return JSON only:
+    try {
+      const prompt = `You are FlipBot's pricing AI specialist for the Indian resale market. Analyze this product using both the image and real marketplace comparables to provide accurate pricing.
+
+PRODUCT DETAILS:
+- Image URL: ${input.image_url}
+- Category: ${input.category}
+- Condition: ${input.condition}
+- Location: ${input.location}
+- Model Hint: ${input.model_hint}
+
+REAL MARKETPLACE COMPARABLES:
+${input.comps.map(comp => `• ${comp.title} - ₹${comp.price} (${comp.source}, ${comp.condition})`).join('\n')}
+
+INSTRUCTIONS:
+1. Identify the exact product from the image (brand, model, specifications)
+2. Analyze the real marketplace data to understand current pricing trends
+3. Apply condition-based adjustments based on Indian market standards
+4. Generate 3 pricing tiers: Quick Sale (15% below market), Balanced (market rate), Premium (10% above market)
+5. Create natural, human-friendly listing copy
+6. Provide confidence scoring based on image clarity and comparable data quality
+
+OUTPUT FORMAT (JSON only):
 {
-  "modelGuess": "Exact Brand Model Variant",
+  "modelGuess": "Brand Model Specifications",
   "modelConfidence": 0.85,
   "titles": ["Title 1", "Title 2", "Title 3"],
-  "description": "Honest description of the product condition and features."
-}`;
+  "description": "Natural listing description...",
+  "pricing": {
+    "quickPrice": 45000,
+    "balancedPrice": 50000,
+    "maxPrice": 55000,
+    "confidence": "green",
+    "reasoning": "Based on X comparable listings averaging ₹Y"
+  },
+  "appliedFactors": [
+    {"factor": "Market Analysis", "impact": 5, "description": "Based on real comparables"}
+  ]
+}
 
-    const aiResponse = await openai.chat.completions.create({
-      model: "gpt-4o",
-      messages: [
-        {
-          role: "system",
-          content: "You are an expert product identification assistant. Always respond with valid JSON only."
-        },
-        {
-          role: "user",
-          content: [
-            {
-              type: "text",
-              text: identificationPrompt
-            },
-            {
-              type: "image_url",
-              image_url: { url: input.image_url }
-            }
-          ]
-        }
-      ],
-      response_format: { type: "json_object" }
-    });
+PRICING RULES:
+- Use real comparable data as primary pricing source
+- Apply Indian market depreciation patterns
+- Ensure quickPrice < balancedPrice < maxPrice
+- Consider location-based pricing variations
+- Factor in condition impact: new (+20%), like-new (+10%), good (baseline), fair (-20%), needs-repair (-40%)`;
 
-    const identification = JSON.parse(aiResponse.choices[0].message.content || '{}');
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "text", text: prompt },
+              { type: "image_url", image_url: { url: input.image_url } }
+            ]
+          }
+        ],
+        max_tokens: 1000,
+        temperature: 0.3,
+        response_format: { type: "json_object" }
+      });
 
-    // Compute pricing using the advanced statistical method
-    const pricing = this.computePrices(input.comps, input.condition);
-
-    return {
-      modelGuess: identification.modelGuess || 'Unknown Product',
-      modelConfidence: identification.modelConfidence || 0.5,
-      titles: identification.titles || ['Product for Sale', 'Good Condition Item', 'Quality Product'],
-      description: identification.description || 'Quality product in good condition.',
-      pricing
-    };
-  }
-
-  // Real marketplace scraping for comparables
-  async fetchComparables(productQuery: string, category: string, location: string): Promise<Comparable[]> {
-    try {
-      console.log(`Fetching real comparables for: ${productQuery}`);
-      
-      // Import the marketplace scraper
-      const { marketplaceScraper } = await import('./marketplaceScraper');
-      
-      // Scrape all marketplaces
-      const scrapedListings = await marketplaceScraper.scrapeAllMarketplaces(productQuery, location);
-      
-      // Convert scraped listings to Comparable format
-      const comparables: Comparable[] = scrapedListings.map(listing => ({
-        price: listing.price,
-        age_days: listing.age_days,
-        condition: listing.condition,
-        region: listing.region,
-        posted_at: listing.posted_at,
-        is_sold: listing.is_sold
-      }));
-
-      console.log(`Found ${comparables.length} real marketplace comparables`);
-      
-      // If we have good data, return it
-      if (comparables.length >= 3) {
-        return comparables;
+      const content = response.choices[0]?.message?.content;
+      if (!content) {
+        throw new Error("No response from OpenAI");
       }
+
+      const result = JSON.parse(content) as AdvancedPricingResult;
       
-      // Fallback to mock data if scraping fails or returns insufficient results
-      console.log('Insufficient real data, using fallback mock data');
-      const mockComps: Comparable[] = [
-        { price: 25000, age_days: 2, condition: 'like-new', region: 'Mumbai', posted_at: '2025-01-28T10:00:00Z', is_sold: false },
-        { price: 23000, age_days: 5, condition: 'good', region: 'Mumbai', posted_at: '2025-01-25T15:30:00Z', is_sold: true },
-        { price: 27000, age_days: 8, condition: 'new', region: 'Delhi', posted_at: '2025-01-22T09:15:00Z', is_sold: false },
-        { price: 22000, age_days: 12, condition: 'good', region: 'Bangalore', posted_at: '2025-01-18T14:20:00Z', is_sold: true },
-        { price: 26000, age_days: 15, condition: 'like-new', region: 'Mumbai', posted_at: '2025-01-15T11:45:00Z', is_sold: false },
-      ];
-      return mockComps;
-      
+      // Validate and cache result
+      if (result.pricing.quickPrice && result.pricing.balancedPrice && result.pricing.maxPrice) {
+        this.priceCache.set(cacheKey, result);
+        console.log(`💰 ADVANCED PRICING: Quick: ₹${result.pricing.quickPrice.toLocaleString()}, Balanced: ₹${result.pricing.balancedPrice.toLocaleString()}, Premium: ₹${result.pricing.maxPrice.toLocaleString()}`);
+        return result;
+      } else {
+        throw new Error("Invalid pricing structure in AI response");
+      }
+
     } catch (error) {
-      console.error('Error fetching comparables:', error);
-      
-      // Fallback to mock data on error
-      const mockComps: Comparable[] = [
-        { price: 25000, age_days: 2, condition: 'like-new', region: 'Mumbai', posted_at: '2025-01-28T10:00:00Z', is_sold: false },
-        { price: 23000, age_days: 5, condition: 'good', region: 'Mumbai', posted_at: '2025-01-25T15:30:00Z', is_sold: true },
-        { price: 27000, age_days: 8, condition: 'new', region: 'Delhi', posted_at: '2025-01-22T09:15:00Z', is_sold: false },
-        { price: 22000, age_days: 12, condition: 'good', region: 'Bangalore', posted_at: '2025-01-18T14:20:00Z', is_sold: true },
-        { price: 26000, age_days: 15, condition: 'like-new', region: 'Mumbai', posted_at: '2025-01-15T11:45:00Z', is_sold: false },
-      ];
-      return mockComps;
+      console.error("Advanced pricing failed:", error);
+      throw error;
     }
   }
 }

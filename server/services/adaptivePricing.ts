@@ -59,9 +59,9 @@ export class AdaptivePricingService {
     try {
       console.log(`🤖 ADAPTIVE PRICING: Analyzing ${input.productName} in ${input.condition} condition`);
 
-      const prompt = `You are an AI pricing expert for the Indian resale market. Your job is to analyze products and provide accurate pricing based on current market conditions.
+      const prompt = `You are FlipBot's AI pricing specialist for the Indian resale market. Your expertise covers electronics, vehicles, furniture, and all consumer goods.
 
-PRODUCT ANALYSIS REQUEST:
+PRODUCT ANALYSIS:
 Product: ${input.productName}
 Category: ${input.category}
 Condition: ${input.condition}
@@ -69,37 +69,37 @@ Brand: ${input.brand || 'Unknown'}
 Model: ${input.model || 'Unknown'}
 Additional Details: ${input.additionalInfo || 'None provided'}
 
-INSTRUCTIONS:
-1. Identify the exact product type, brand, and model from the information provided
-2. Research current Indian marketplace prices for this specific item
-3. Apply condition-based adjustments logically (better condition = higher price)
-4. Consider storage, RAM, year, mileage, or other relevant specifications
-5. Factor in brand premium, depreciation, and current demand
+ANALYSIS METHODOLOGY:
+1. PRODUCT IDENTIFICATION: Identify exact brand, model, and variant from provided information
+2. MARKET RESEARCH: Analyze current Indian marketplace pricing patterns for this specific item
+3. CONDITION ASSESSMENT: Apply realistic condition-based price adjustments
+4. REGIONAL FACTORS: Consider Indian market dynamics, depreciation patterns, and buyer preferences
+5. PRICING STRATEGY: Generate three strategic price points for different selling approaches
 
-PRICING STRATEGY:
-- Quick Sale: Price for immediate sale (1-2 days) - be aggressive
-- Market Price: Fair market value for normal sale timeline (1 week)
-- Premium Price: Higher price for patient sellers (2-3 weeks)
+CONDITION IMPACT GUIDELINES:
+- New/Unused: Market price or slight premium
+- Like New: 5-10% below new price
+- Good: 15-25% below new price (most common)
+- Fair: 30-45% below new price
+- Needs Repair: 50-70% below new price
 
-CONFIDENCE LEVELS:
-- Green (0.8-1.0): Exact product match, strong market data
-- Amber (0.5-0.79): Approximate match, moderate confidence
-- Red (0.3-0.49): Generic estimate, limited data
-
-You must analyze the specific product and return realistic Indian market pricing. Do not use generic formulas - think about what this exact item would sell for today.
-
-Respond with valid JSON only:
+OUTPUT FORMAT (JSON only):
 {
-  "quickPrice": number,
-  "medianPrice": number,
-  "maxPrice": number,
-  "confidence": "green|amber|red",
-  "confidenceScore": number,
+  "quickPrice": 45000,
+  "medianPrice": 50000,
+  "maxPrice": 55000,
+  "confidence": "green",
+  "confidenceScore": 0.9,
   "appliedFactors": [
     {
-      "factor": "string",
-      "impact": number,
-      "description": "string"
+      "factor": "Condition Assessment",
+      "impact": -15,
+      "description": "Good condition: 20% below new price of ₹62,500"
+    },
+    {
+      "factor": "Market Analysis", 
+      "impact": 5,
+      "description": "High demand for this model"
     }
   ]
 }`;
@@ -109,7 +109,7 @@ Respond with valid JSON only:
         messages: [
           {
             role: "system",
-            content: "You are a pricing expert. Analyze products and return accurate pricing in JSON format only. Think step by step about the specific product, its condition, and current market value.",
+            content: "You are FlipBot's pricing specialist. Analyze products systematically and return accurate Indian market pricing in JSON format only.",
           },
           {
             role: "user",
@@ -117,7 +117,7 @@ Respond with valid JSON only:
           },
         ],
         response_format: { type: "json_object" },
-        temperature: 0.1, // Lower temperature for more consistent pricing
+        temperature: 0.2, // Lower temperature for consistent pricing
       });
 
       const content = response.choices[0].message.content;
