@@ -39,14 +39,29 @@ const upload = multer({
     fileSize: 10 * 1024 * 1024, // 10MB
   },
   fileFilter: (req: any, file: any, cb: any) => {
-    const allowedTypes = /jpeg|jpg|png|webp/;
+    console.log('📁 File upload attempt:', {
+      originalname: file.originalname,
+      mimetype: file.mimetype,
+      fieldname: file.fieldname
+    });
+    
+    const allowedTypes = /jpeg|jpg|png|webp|gif/;
+    const allowedMimes = /image\/(jpeg|jpg|png|webp|gif)/;
     const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-    const mimetype = allowedTypes.test(file.mimetype);
+    const mimetype = allowedMimes.test(file.mimetype);
     
     if (mimetype && extname) {
+      console.log('✅ File accepted:', file.originalname);
       return cb(null, true);
     } else {
-      cb(new Error('Only image files are allowed'));
+      console.log('❌ File rejected:', {
+        originalname: file.originalname,
+        mimetype: file.mimetype,
+        extname: path.extname(file.originalname),
+        mimetype_match: mimetype,
+        extname_match: extname
+      });
+      cb(new Error(`File type not allowed. Got: ${file.mimetype}, expected image file`));
     }
   },
 });
@@ -106,7 +121,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Image classification endpoint - supports multiple images
-  app.post('/api/classify-image', isAuthenticated, upload.fields([
+  app.post('/api/classify-image', upload.fields([
     { name: 'image', maxCount: 1 },
     { name: 'additionalImage0', maxCount: 1 },
     { name: 'additionalImage1', maxCount: 1 },
@@ -169,7 +184,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Advanced pricing endpoint with comparables
-  app.post('/api/advanced-pricing', isAuthenticated, async (req: any, res) => {
+  app.post('/api/advanced-pricing', async (req: any, res) => {
     try {
       const { advancedPricingService } = await import('./services/advancedPricing');
       
@@ -211,7 +226,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Generate copy endpoint
-  app.post('/api/generate-copy', isAuthenticated, async (req: any, res) => {
+  app.post('/api/generate-copy', async (req: any, res) => {
     try {
       const { productName, category, condition, additionalInfo, image_url } = req.body;
       
