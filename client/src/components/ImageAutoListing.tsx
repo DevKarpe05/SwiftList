@@ -5,10 +5,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { apiRequest } from "@/lib/queryClient";
 import { isUnauthorizedError } from "@/lib/authUtils";
-import { CloudUpload, Sparkles, Loader2, Zap } from "lucide-react";
+import { CloudUpload, Sparkles, Loader2, Zap, Save, Rocket } from "lucide-react";
 import { ProgressiveListingFlow } from "./ProgressiveListingFlow";
+import SmartPricingForm from "./SmartPricingForm";
 
 interface TitleSuggestion {
   title: string;
@@ -38,10 +43,16 @@ export default function ImageAutoListing() {
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   const [classificationResult, setClassificationResult] = useState<ClassificationResult | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [selectedTitle, setSelectedTitle] = useState<string>('');
+  const [customTitle, setCustomTitle] = useState<string>('');
+  const [description, setDescription] = useState<string>('');
+  const [price, setPrice] = useState<number>(0);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  const aiPrice = classificationResult?.medianPrice || classificationResult?.price || 0;
 
   const classifyMutation = useMutation({
     mutationFn: async (files: File[]) => {
@@ -60,10 +71,13 @@ export default function ImageAutoListing() {
     onSuccess: (data: ClassificationResult) => {
       console.log('🎯 Classification result:', data);
       setClassificationResult(data);
+      setDescription(data.description || '');
+      setPrice(data.medianPrice || data.price || 0);
       
+      const aiPriceValue = data.medianPrice || data.price || 0;
       toast({
         title: `${selectedFiles.length} image${selectedFiles.length > 1 ? 's' : ''} analyzed successfully!`,
-        description: `AI detected ${data.category} - ₹${aiPrice.toLocaleString()} suggested`,
+        description: `AI detected ${data.category} - ₹${aiPriceValue.toLocaleString()} suggested`,
       });
     },
     onError: (error) => {
@@ -184,7 +198,7 @@ export default function ImageAutoListing() {
     setSelectedTitle("");
     setCustomTitle("");
     setDescription("");
-    setPrice("");
+    setPrice(0);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -401,7 +415,7 @@ export default function ImageAutoListing() {
                     id="price"
                     type="number"
                     value={price}
-                    onChange={(e) => setPrice(e.target.value)}
+                    onChange={(e) => setPrice(parseFloat(e.target.value) || 0)}
                     placeholder="0"
                     className="pl-8"
                   />
@@ -409,7 +423,7 @@ export default function ImageAutoListing() {
                 {classificationResult.confidence >= 0.8 && (
                   <div className="flex items-center space-x-2 mt-2">
                     <span className="text-xs text-slate-500">
-                      AI Estimated Range: ₹{Math.round(parseFloat(price) * 0.9).toLocaleString()} - ₹{Math.round(parseFloat(price) * 1.1).toLocaleString()}
+                      AI Estimated Range: ₹{Math.round(price * 0.9).toLocaleString()} - ₹{Math.round(price * 1.1).toLocaleString()}
                     </span>
                     <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">
                       <Sparkles className="w-3 h-3 mr-1" />
@@ -422,18 +436,18 @@ export default function ImageAutoListing() {
               {/* Smart Pricing Form */}
               <SmartPricingForm
                 category={classificationResult.category}
-                basePrice={parseFloat(price) || 0}
+                basePrice={price}
                 condition="good"
                 aiConfidence={classificationResult.confidence * 100}
-                onPriceUpdate={(newPrice, confidence) => {
+                onPriceUpdate={(newPrice: number, confidence: number) => {
                   if (newPrice !== undefined && newPrice !== null && newPrice > 0) {
                     console.log('💰 Price updated from SmartPricing:', newPrice);
-                    setPrice(newPrice.toString());
+                    setPrice(newPrice);
                   } else {
                     console.warn('Received invalid price from SmartPricingForm:', newPrice);
                   }
                 }}
-                onDescriptionUpdate={(newDescription) => {
+                onDescriptionUpdate={(newDescription: string) => {
                   setDescription(newDescription);
                 }}
                 originalDescription={description}
