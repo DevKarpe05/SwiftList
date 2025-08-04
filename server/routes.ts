@@ -7,6 +7,7 @@ import fs from "fs";
 import { storage } from "./storage";
 import { setupGoogleAuth, isAuthenticated } from "./googleAuth";
 import { copyService } from "./services/openai";
+import { platformRecommendationService } from "./services/platformRecommendation";
 import { insertListingSchema } from "@shared/schema";
 import { z } from "zod";
 // Import queue functions (only when Redis is available)
@@ -177,11 +178,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
         quickPrice: analysis.quickPrice,
         medianPrice: analysis.medianPrice,
         maxPrice: analysis.maxPrice,
+        // Add platform recommendations
+        platformRecommendations: null, // Will be populated by separate endpoint
       });
     } catch (error) {
       console.error("Classification error:", error);
       res.status(500).json({ 
         message: error instanceof Error ? error.message : "Failed to classify image" 
+      });
+    }
+  });
+
+  // Platform recommendation endpoint
+  app.post('/api/platform-recommendations', async (req: any, res) => {
+    try {
+      const { image_url, product_hint, category } = req.body;
+      
+      if (!image_url) {
+        return res.status(400).json({ message: "Image URL is required" });
+      }
+
+      console.log(`🏪 Generating platform recommendations for: ${product_hint || 'product'}`);
+      
+      const recommendations = await platformRecommendationService.generatePlatformRecommendation(
+        image_url,
+        product_hint || category
+      );
+
+      res.json(recommendations);
+    } catch (error) {
+      console.error("Platform recommendation error:", error);
+      res.status(500).json({ 
+        message: error instanceof Error ? error.message : "Failed to generate platform recommendations" 
+      });
+    }
+  });
+
+  // Test platform recommendation endpoint
+  app.get('/api/test-platform-recommendations', async (req: any, res) => {
+    try {
+      const category = req.query.category as string || 'Electronics';
+      const productHint = req.query.product as string || 'smartphone';
+      
+      console.log(`🧪 Testing platform recommendations for: ${productHint} (${category})`);
+      
+      // Use a dummy image URL for testing
+      const dummyImageUrl = 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=400';
+      
+      const recommendations = await platformRecommendationService.generatePlatformRecommendation(
+        dummyImageUrl,
+        productHint
+      );
+
+      res.json({
+        success: true,
+        test_params: {
+          category,
+          productHint,
+          imageUrl: dummyImageUrl
+        },
+        recommendations
+      });
+    } catch (error) {
+      console.error("Test platform recommendation error:", error);
+      res.status(500).json({ 
+        success: false,
+        message: error instanceof Error ? error.message : "Test failed" 
       });
     }
   });

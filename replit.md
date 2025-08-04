@@ -34,6 +34,7 @@ Preferred communication style: Simple, everyday language.
 - **Progressive Listing Flow**: Redesigned UX from Image Upload to AI Recognition, Smart Detail Collection, and Listing Generation with step-by-step guidance.
 - **AI-Driven Adaptive Pricing**: Dynamically generates three-tier pricing (Quick Sale, Balanced, Max Cash) and confidence scores based on AI analysis of product images, specifications, and real-time marketplace data (OLX, Quikr, eBay India scraping). It continuously adapts to product type and market conditions, entirely removing hardcoded pricing.
 - **OLX Cross-Posting System**: Automated headless browser posting using Playwright and BullMQ job queue for reliable marketplace integration with session management and comprehensive error handling.
+- **Intelligent Platform Recommendation System**: AI-powered analysis of product categories to recommend the top 5 Indian marketplaces by sales volume. Combines OpenAI Vision for product categorization with curated marketplace data covering Electronics, Fashion, Automotive, Home & Furniture, Beauty, Books, and Sports categories.
 
 ## External Dependencies
 - **@neondatabase/serverless**: PostgreSQL connection

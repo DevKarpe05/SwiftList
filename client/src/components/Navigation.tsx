@@ -52,9 +52,9 @@ export default function Navigation() {
             {user && (
               <div className="flex items-center space-x-3">
                 <span className="text-sm font-medium text-slate-700">
-                  {(user as any).firstName || (user as any).email || 'User'}
+                  {(user as any)?.firstName || (user as any)?.email || 'User'}
                 </span>
-                {(user as any).profileImageUrl && (
+                {(user as any)?.profileImageUrl && (
                   <img 
                     src={(user as any).profileImageUrl} 
                     alt="User avatar" 

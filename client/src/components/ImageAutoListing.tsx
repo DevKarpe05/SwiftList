@@ -14,6 +14,7 @@ import { isUnauthorizedError } from "@/lib/authUtils";
 import { CloudUpload, Sparkles, Loader2, Zap, Save, Rocket } from "lucide-react";
 import { ProgressiveListingFlow } from "./ProgressiveListingFlow";
 import SmartPricingForm from "./SmartPricingForm";
+import PlatformRecommendations from "./PlatformRecommendations";
 
 interface TitleSuggestion {
   title: string;
@@ -486,6 +487,16 @@ export default function ImageAutoListing() {
                 </Button>
               </div>
             </div>
+          )}
+
+          {/* Platform Recommendations */}
+          {classificationResult && imageUrl && (
+            <PlatformRecommendations
+              imageUrl={imageUrl}
+              productHint={classificationResult.category}
+              category={classificationResult.category}
+              isVisible={true}
+            />
           )}
         </CardContent>
       </Card>
