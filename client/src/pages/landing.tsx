@@ -38,7 +38,7 @@ export default function Landing() {
             </h1>
             <p className="text-xl text-slate-600 mb-8 leading-relaxed">
               Upload a product photo and let our AI generate optimized titles, descriptions, 
-              and pricing for OLX and Quikr marketplaces. Start selling smarter, not harder.
+              and pricing for OLX, Quikr and Facebook Marketplace. Start selling smarter, not harder.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Button onClick={handleLogin} size="lg" className="flipbot-gradient text-lg px-8 py-3">

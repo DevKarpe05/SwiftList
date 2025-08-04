@@ -30,13 +30,15 @@ interface ListingGenerationProps {
   imageUrl: string;
   onStartOver: () => void;
   onPostToMarketplace?: () => void;
+  onPriceChange?: (price: number) => void;
 }
 
 export function ListingGeneration({ 
   listingData, 
   imageUrl, 
   onStartOver,
-  onPostToMarketplace 
+  onPostToMarketplace,
+  onPriceChange 
 }: ListingGenerationProps) {
   const { toast } = useToast();
   const [selectedPrice, setSelectedPrice] = useState<number>(listingData.pricing.medianPrice);
@@ -57,6 +59,7 @@ export function ListingGeneration({
     setSelectedStrategy(strategy);
     setEditPrice(price.toString());
     setIsEditingPrice(false);
+    onPriceChange?.(price);
   };
 
   const handleEditPrice = () => {
@@ -70,6 +73,7 @@ export function ListingGeneration({
       setSelectedPrice(price);
       setSelectedStrategy("Custom");
       setIsEditingPrice(false);
+      onPriceChange?.(price);
       toast({
         title: "Price Updated",
         description: `Custom price set: ₹${price.toLocaleString()}`,
@@ -320,7 +324,7 @@ export function ListingGeneration({
             onClick={onPostToMarketplace}
           >
             <ExternalLink className="h-4 w-4" />
-            Post to OLX
+            Post to Platforms
           </Button>
         )}
         <Button 

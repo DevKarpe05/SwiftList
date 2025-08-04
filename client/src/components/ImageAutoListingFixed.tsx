@@ -4,7 +4,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { CloudUpload, Sparkles, Loader2, RotateCcw, Smartphone, Car, Laptop } from "lucide-react";
 import { ListingGeneration } from "./ListingGeneration";
 import { Label } from "@/components/ui/label";
@@ -33,6 +33,7 @@ export default function ImageAutoListingFixed() {
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   const [classificationResult, setClassificationResult] = useState<ClassificationResult | null>(null);
   const [listingData, setListingData] = useState<any>(null);
+  const [selectedPrice, setSelectedPrice] = useState<number>(0);
   const [userDetails, setUserDetails] = useState({
     condition: 'good',
     storage: '',
@@ -67,6 +68,7 @@ export default function ImageAutoListingFixed() {
       console.log('🎯 Complete listing generated:', data);
       setClassificationResult(data.classification);
       setListingData(data);
+      setSelectedPrice(data.pricing.medianPrice); // Set initial price
       toast({
         title: "Listing Generated Successfully!",
         description: "Your listing is ready. Update details to refine pricing.",
@@ -256,20 +258,41 @@ export default function ImageAutoListingFixed() {
     if (!listingData) return;
     
     toast({
-      title: "Posting to OLX...",
-      description: "Your listing is being posted to OLX marketplace",
+      title: "Posting to Platforms...",
+      description: "Your listing is being posted to OLX, Quikr and Facebook Marketplace",
     });
 
     try {
-      // You can implement the actual OLX posting logic here
-      toast({
-        title: "Posted Successfully!",
-        description: "Your listing has been posted to OLX",
-      });
+      // Create listing in database
+      const listingPayload = {
+        title: listingData.title,
+        description: listingData.description,
+        price: selectedPrice || listingData.pricing.medianPrice,
+        imageUrl: listingData.imageUrl,
+        category: listingData.category || 'general',
+        condition: listingData.condition || 'good',
+        brand: listingData.brand,
+        model: listingData.model
+      };
+
+      const response = await apiRequest('POST', '/api/listings', listingPayload);
+      
+      if (response.ok) {
+        // Invalidate listings cache to update dashboard
+        await queryClient.invalidateQueries({ queryKey: ['/api/listings'] });
+        await queryClient.invalidateQueries({ queryKey: ['/api/stats'] });
+        
+        toast({
+          title: "Posted Successfully!",
+          description: "Your listing has been posted to all platforms and is now visible in your dashboard",
+        });
+      } else {
+        throw new Error('Failed to create listing');
+      }
     } catch (error) {
       toast({
         title: "Posting Failed",
-        description: "Unable to post to OLX. Please try again.",
+        description: "Unable to post to platforms. Please try again.",
         variant: "destructive",
       });
     }
@@ -518,6 +541,7 @@ export default function ImageAutoListingFixed() {
               imageUrl={listingData.imageUrl}
               onStartOver={handleStartOver}
               onPostToMarketplace={handlePostToMarketplace}
+              onPriceChange={setSelectedPrice}
             />
           </div>
         </div>

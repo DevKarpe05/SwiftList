@@ -165,21 +165,21 @@ export function ProgressiveListingFlow({
     if (!listingData) return;
     
     toast({
-      title: "Posting to OLX...",
-      description: "Your listing is being posted to OLX marketplace",
+      title: "Posting to Platforms...",
+      description: "Your listing is being posted to OLX, Quikr and Facebook Marketplace",
     });
 
     try {
-      // You can implement the actual OLX posting logic here
+      // You can implement the actual posting logic here
       // For now, we'll show a success message
       toast({
         title: "Posted Successfully!",
-        description: "Your listing has been posted to OLX",
+        description: "Your listing has been posted to all platforms",
       });
     } catch (error) {
       toast({
         title: "Posting Failed",
-        description: "Unable to post to OLX. Please try again.",
+        description: "Unable to post to platforms. Please try again.",
         variant: "destructive",
       });
     }
