@@ -125,6 +125,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Image classification endpoint - supports multiple images
+  // Fast image classification endpoint - basic AI analysis only
+  app.post('/api/classify-image-fast', upload.fields([
+    { name: 'image', maxCount: 1 },
+    { name: 'additionalImage0', maxCount: 1 },
+    { name: 'additionalImage1', maxCount: 1 },
+    { name: 'additionalImage2', maxCount: 1 },
+    { name: 'additionalImage3', maxCount: 1 }
+  ]), async (req: any, res) => {
+    try {
+      const files = req.files as { [fieldname: string]: Express.Multer.File[] };
+      
+      if (!files || !files.image || files.image.length === 0) {
+        return res.status(400).json({ message: "No image file provided" });
+      }
+
+      const { titleHint = "", condition = "good" } = req.body;
+
+      // Collect all uploaded files
+      const allFiles: Express.Multer.File[] = [];
+      if (files.image) allFiles.push(...files.image);
+      if (files.additionalImage0) allFiles.push(...files.additionalImage0);
+      if (files.additionalImage1) allFiles.push(...files.additionalImage1);
+      if (files.additionalImage2) allFiles.push(...files.additionalImage2);
+      if (files.additionalImage3) allFiles.push(...files.additionalImage3);
+
+      // Generate URLs for all images
+      const imageUrls = allFiles.map(file => 
+        `${req.protocol}://${req.get('host')}/uploads/${file.filename}`
+      );
+
+      console.log(`⚡ Fast processing ${imageUrls.length} images for immediate AI response`);
+
+      // Get basic AI analysis (no marketplace scraping)
+      const analysis = await copyService.generateBasicCopy(titleHint, imageUrls[0], condition, imageUrls.slice(1));
+
+      res.json({
+        suggestions: analysis.titleOptions.map((title, index) => ({
+          title,
+          modelGuess: analysis.category,
+          confidence: Math.round(analysis.confidence * 100),
+        })),
+        description: analysis.description,
+        price: analysis.price,
+        category: analysis.category,
+        imageUrl: imageUrls[0], // Primary image URL
+        additionalImages: imageUrls.slice(1), // Additional image URLs
+        confidence: analysis.confidence,
+        // Auto-detected details
+        brand: analysis.brand,
+        model: analysis.model,
+        // Instant pricing tiers
+        quickPrice: analysis.quickPrice,
+        medianPrice: analysis.medianPrice,
+        maxPrice: analysis.maxPrice,
+      });
+    } catch (error) {
+      console.error('Fast classification error:', error);
+      res.status(500).json({ 
+        message: "Failed to analyze image quickly",
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
   app.post('/api/classify-image', upload.fields([
     { name: 'image', maxCount: 1 },
     { name: 'additionalImage0', maxCount: 1 },

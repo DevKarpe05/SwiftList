@@ -60,7 +60,9 @@ export function ProgressiveListingFlow({
 
   const generateListingMutation = useMutation({
     mutationFn: async (completeData: any) => {
-      // Generate optimized copy
+      console.log('🚀 Starting parallel smart listing generation...');
+      
+      // Parallel API calls for faster processing
       const copyPayload = {
         productName: `${completeData.brand} ${completeData.model}`,
         category: completeData.category,
@@ -69,18 +71,6 @@ export function ProgressiveListingFlow({
         image_url: imageUrl
       };
       
-      console.log('🔍 Generate copy payload:', copyPayload);
-      
-      const copyResponse = await fetch('/api/generate-copy', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(copyPayload),
-      });
-      const copyData = await copyResponse.json();
-
-      // Generate pricing
       const pricingData = {
         productName: `${completeData.brand} ${completeData.model}`,
         category: completeData.category,
@@ -90,14 +80,28 @@ export function ProgressiveListingFlow({
         additionalInfo: completeData.additionalInfo,
       };
       
-      const pricingResponse = await fetch('/api/smart-pricing', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(pricingData),
-      });
-      const pricingResult = await pricingResponse.json();
+      console.log('⚡ Making parallel API calls for copy generation and pricing...');
+      
+      // Execute both API calls in parallel for better performance
+      const [copyResponse, pricingResponse] = await Promise.all([
+        fetch('/api/generate-copy', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(copyPayload),
+        }),
+        fetch('/api/smart-pricing', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(pricingData),
+        })
+      ]);
+
+      const [copyData, pricingResult] = await Promise.all([
+        copyResponse.json(),
+        pricingResponse.json()
+      ]);
+
+      console.log('✅ Parallel processing completed successfully');
 
       return {
         copy: copyData,
@@ -106,6 +110,7 @@ export function ProgressiveListingFlow({
       };
     },
     onSuccess: (result) => {
+      console.log('🎯 Smart listing generation completed successfully');
       const finalListing: ListingData = {
         title: (result.copy.titles && result.copy.titles[0]) || `${result.completeData.brand} ${result.completeData.model}`,
         description: result.copy.description || "Quality product in excellent condition.",
@@ -125,6 +130,11 @@ export function ProgressiveListingFlow({
       setListingData(finalListing);
       setCurrentStep("complete");
       onComplete?.(finalListing);
+      
+      toast({
+        title: "Smart Listing Generated!",
+        description: "Your optimized listing is ready for all platforms.",
+      });
     },
     onError: (error) => {
       console.error("Generation failed:", error);

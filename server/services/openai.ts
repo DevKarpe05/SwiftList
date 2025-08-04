@@ -24,6 +24,90 @@ const aiAnalysisSchema = z.object({
 });
 
 export class CopyService {
+  // Fast classification without marketplace data - for immediate response
+  async generateBasicCopy(
+    titleHint: string,
+    primaryImageUrl: string,
+    condition: 'new' | 'like-new' | 'good' | 'fair' | 'needs-repair',
+    additionalImageUrls: string[] = []
+  ): Promise<AutoCopy> {
+    try {
+      const prompt = `You are FlipBot, a resale listing assistant for the Indian market.
+Analyze this product image and provide IMMEDIATE basic classification.
+
+INPUTS:
+CONDITION: ${condition}
+${titleHint ? `USER_HINT: "${titleHint}"` : ''}
+
+QUICK ANALYSIS - Return JSON with:
+1. Product identification (brand, model, category)
+2. 3-4 title suggestions 
+3. Basic description (2-3 sentences)
+4. Quick price estimate based on category type
+5. Confidence score (0.0-1.0)
+
+PRICING GUIDELINES (estimates only):
+- Smartphones: ₹5,000-50,000 range
+- Laptops: ₹15,000-80,000 range  
+- Cars: ₹50,000-15,00,000 range
+- Electronics: ₹1,000-25,000 range
+- Watches: ₹2,000-50,000 range
+- Furniture: ₹500-15,000 range
+
+Return valid JSON matching this schema:
+{
+  "titleOptions": ["Title 1", "Title 2", "Title 3"],
+  "description": "Brief description",
+  "price": number,
+  "category": "category name",
+  "confidence": 0.8,
+  "brand": "brand name",
+  "model": "model name",
+  "quickPrice": number,
+  "medianPrice": number,  
+  "maxPrice": number
+}`;
+
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "text", text: prompt },
+              { type: "image_url", image_url: { url: primaryImageUrl } }
+            ]
+          }
+        ],
+        response_format: { type: "json_object" },
+        max_tokens: 1000,
+        temperature: 0.1,
+      });
+
+      const content = response.choices[0].message.content;
+      if (!content) throw new Error("No response from OpenAI");
+      
+      const parsed = JSON.parse(content);
+      const validated = aiAnalysisSchema.parse(parsed);
+      
+      return {
+        titleOptions: validated.titleOptions,
+        description: validated.description,
+        price: validated.medianPrice || validated.price,
+        category: validated.category,
+        confidence: validated.confidence,
+        brand: validated.brand,
+        model: validated.model,
+        quickPrice: validated.quickPrice || Math.round(validated.price * 0.8),
+        medianPrice: validated.medianPrice || validated.price,
+        maxPrice: validated.maxPrice || Math.round(validated.price * 1.2),
+      };
+    } catch (error) {
+      console.error('Basic copy generation failed:', error);
+      throw new Error('Failed to analyze image quickly');
+    }
+  }
+
   async generateCopy(
     titleHint: string,
     primaryImageUrl: string,

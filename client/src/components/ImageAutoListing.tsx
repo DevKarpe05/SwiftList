@@ -66,19 +66,19 @@ export default function ImageAutoListing() {
       });
       formData.append('condition', 'good');
       
-      const response = await apiRequest('POST', '/api/classify-image', formData);
+      const response = await apiRequest('POST', '/api/classify-image-fast', formData);
       return response.json();
     },
     onSuccess: (data: ClassificationResult) => {
-      console.log('🎯 Classification result:', data);
+      console.log('⚡ Fast classification result:', data);
       setClassificationResult(data);
       setDescription(data.description || '');
       setPrice(data.medianPrice || data.price || 0);
       
       const aiPriceValue = data.medianPrice || data.price || 0;
       toast({
-        title: `${selectedFiles.length} image${selectedFiles.length > 1 ? 's' : ''} analyzed successfully!`,
-        description: `AI detected ${data.category} - ₹${aiPriceValue.toLocaleString()} suggested`,
+        title: `${selectedFiles.length} image${selectedFiles.length > 1 ? 's' : ''} analyzed in seconds!`,
+        description: `AI detected ${data.category} - ₹${aiPriceValue.toLocaleString()} estimated`,
       });
     },
     onError: (error) => {
@@ -323,11 +323,11 @@ export default function ImageAutoListing() {
             <div className="mt-4">
               <div className="flex items-center space-x-3">
                 <div className="flex-1 bg-slate-200 rounded-full h-2">
-                  <div className="bg-purple-600 h-2 rounded-full animate-pulse w-full"></div>
+                  <div className="bg-gradient-to-r from-purple-500 to-pink-500 h-2 rounded-full animate-pulse transition-all duration-500" style={{width: '75%'}}></div>
                 </div>
                 <Loader2 className="w-4 h-4 animate-spin text-purple-600" />
               </div>
-              <p className="text-sm text-slate-500 mt-2">Uploading and analyzing {selectedFiles.length} image{selectedFiles.length > 1 ? 's' : ''}...</p>
+              <p className="text-sm text-slate-500 mt-2">AI scanning product details • Estimated time: 10-15 seconds</p>
             </div>
           )}
         </CardContent>
@@ -483,7 +483,7 @@ export default function ImageAutoListing() {
                   ) : (
                     <Rocket className="w-4 h-4 mr-2" />
                   )}
-                  Post Now - Auto Cross-Post
+                  Post to Platforms
                 </Button>
               </div>
             </div>
