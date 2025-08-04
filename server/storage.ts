@@ -9,8 +9,25 @@ import {
   type ListingWithSuggestions,
   type InsertTitleSuggestion,
 } from "@shared/schema";
-import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
+
+// Import db with error handling
+let db: any = null;
+let dbConnected = false;
+
+async function initializeDb() {
+  try {
+    const dbModule = await import("./db");
+    db = dbModule.db;
+    dbConnected = true;
+    console.log("Database imported successfully");
+  } catch (error) {
+    console.warn("Database import failed, falling back to memory storage:", error);
+  }
+}
+
+// Initialize database on module load
+initializeDb().catch(console.error);
 
 // Interface for storage operations
 export interface IStorage {
