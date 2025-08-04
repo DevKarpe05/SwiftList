@@ -490,9 +490,9 @@ export default function ImageAutoListing() {
           )}
 
           {/* Platform Recommendations */}
-          {classificationResult && imageUrl && (
+          {classificationResult && selectedFiles.length > 0 && (
             <PlatformRecommendations
-              imageUrl={imageUrl}
+              imageUrl={classificationResult.imageUrl}
               productHint={classificationResult.category}
               category={classificationResult.category}
               isVisible={true}
