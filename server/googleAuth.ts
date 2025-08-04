@@ -76,9 +76,16 @@ export async function setupGoogleAuth(app: Express) {
         profileImageUrl: profile.photos?.[0]?.value || null,
       };
 
-      // Upsert user in database
-      const user = await storage.upsertUser(userData);
-      console.log('✅ User authenticated and stored:', user.email);
+      // Try to upsert user in database, but continue even if it fails
+      let user = userData;
+      try {
+        user = await storage.upsertUser(userData);
+        console.log('✅ User authenticated and stored in database:', user.email);
+      } catch (dbError) {
+        console.log('⚠️ Database unavailable, proceeding with session-only auth:', userData.email);
+        // Use the extracted data directly when database is unavailable
+        user = userData;
+      }
       
       return done(null, user);
     } catch (error) {
@@ -87,19 +94,14 @@ export async function setupGoogleAuth(app: Express) {
     }
   }));
 
-  // Serialize user for session
+  // Serialize user for session - store entire user object to avoid database dependency
   passport.serializeUser((user: any, done) => {
-    done(null, user.id);
+    done(null, user);
   });
 
-  // Deserialize user from session
-  passport.deserializeUser(async (id: string, done) => {
-    try {
-      const user = await storage.getUser(id);
-      done(null, user);
-    } catch (error) {
-      done(error, null);
-    }
+  // Deserialize user from session - return the stored user object directly
+  passport.deserializeUser((user: any, done) => {
+    done(null, user);
   });
 
   // Google OAuth routes
