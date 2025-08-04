@@ -74,7 +74,7 @@ export const crosspostWorker = new Worker(
 // Queue job for posting to marketplace
 export async function queueMarketplacePost(
   listingId: string, 
-  platform: 'olx' | 'quikr', 
+  platform: 'olx' | 'quikr' | 'facebook', 
   postId: string
 ) {
   const job = await crosspostQueue.add('post', {

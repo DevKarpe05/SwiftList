@@ -113,7 +113,7 @@ export default function ListingsDashboard() {
 
   const filteredListings = listings?.filter(listing => {
     if (statusFilter === "all") return true;
-    return listing.olxStatus === statusFilter || listing.quikrStatus === statusFilter;
+    return listing.olxStatus === statusFilter || listing.quikrStatus === statusFilter || listing.facebookStatus === statusFilter;
   });
 
   const formatRelativeTime = (dateString: string) => {
@@ -191,8 +191,9 @@ export default function ListingsDashboard() {
                   <tr>
                     <th className="text-left py-3 px-6 text-sm font-medium text-slate-700">Product</th>
                     <th className="text-left py-3 px-6 text-sm font-medium text-slate-700">Price</th>
-                    <th className="text-left py-3 px-6 text-sm font-medium text-slate-700">OLX Status</th>
-                    <th className="text-left py-3 px-6 text-sm font-medium text-slate-700">Quikr Status</th>
+                    <th className="text-left py-3 px-6 text-sm font-medium text-slate-700">OLX</th>
+                    <th className="text-left py-3 px-6 text-sm font-medium text-slate-700">Quikr</th>
+                    <th className="text-left py-3 px-6 text-sm font-medium text-slate-700">Facebook</th>
                     <th className="text-left py-3 px-6 text-sm font-medium text-slate-700">Created</th>
                     <th className="text-right py-3 px-6 text-sm font-medium text-slate-700">Actions</th>
                   </tr>
@@ -236,8 +237,11 @@ export default function ListingsDashboard() {
                       <td className="py-4 px-6">
                         {getStatusBadge(listing.quikrStatus || 'pending')}
                       </td>
+                      <td className="py-4 px-6">
+                        {getStatusBadge(listing.facebookStatus || 'pending')}
+                      </td>
                       <td className="py-4 px-6 text-sm text-slate-500">
-                        {formatRelativeTime(listing.createdAt || new Date().toISOString())}
+                        {formatRelativeTime(typeof listing.createdAt === 'string' ? listing.createdAt : new Date(listing.createdAt || Date.now()).toISOString())}
                       </td>
                       <td className="py-4 px-6 text-right">
                         <div className="flex items-center justify-end space-x-2">
@@ -271,6 +275,22 @@ export default function ListingsDashboard() {
                                 <RotateCcw className="w-3 h-3 mr-1" />
                               )}
                               Retry Quikr
+                            </Button>
+                          )}
+                          {listing.facebookStatus === 'failed' && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => retryMutation.mutate({ listingId: listing.id, platform: 'facebook' })}
+                              disabled={retryMutation.isPending}
+                              className="text-xs"
+                            >
+                              {retryMutation.isPending ? (
+                                <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                              ) : (
+                                <RotateCcw className="w-3 h-3 mr-1" />
+                              )}
+                              Retry Facebook
                             </Button>
                           )}
                           <Button size="sm" variant="ghost" className="text-slate-500 hover:text-slate-700">

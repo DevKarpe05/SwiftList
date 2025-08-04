@@ -61,7 +61,7 @@ export default function Home() {
             </h1>
             <p className="text-lg text-slate-600 max-w-2xl mx-auto">
               Upload a product photo and let our AI generate optimized titles, descriptions, 
-              and pricing for OLX and Quikr marketplaces.
+              and pricing for OLX, Quikr, and Facebook Marketplace.
             </p>
           </div>
           
@@ -71,10 +71,10 @@ export default function Home() {
         {/* Stats Overview */}
         <StatsOverview />
         
-        {/* OLX Setup & Session Management - Collapsed for cleaner UI */}
+        {/* Platform Setup & Session Management - Collapsed for cleaner UI */}
         <details className="mb-8">
           <summary className="cursor-pointer font-medium text-slate-700 hover:text-slate-900 mb-4">
-            🔧 OLX Setup & Testing (Click to expand)
+            🔧 Platform Setup & Testing (Click to expand)
           </summary>
           <div className="space-y-8 pl-4">
             <OlxPostingToggle />

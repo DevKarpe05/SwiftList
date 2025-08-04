@@ -32,7 +32,7 @@ export interface IStorage {
   // Marketplace operations
   updateListingStatus(
     listingId: string, 
-    platform: 'olx' | 'quikr', 
+    platform: 'olx' | 'quikr' | 'facebook', 
     status: 'pending' | 'posted' | 'failed' | 'pending_human',
     url?: string,
     failureCode?: string,
@@ -148,7 +148,7 @@ export class DatabaseStorage implements IStorage {
   // Marketplace operations
   async updateListingStatus(
     listingId: string, 
-    platform: 'olx' | 'quikr', 
+    platform: 'olx' | 'quikr' | 'facebook', 
     status: 'pending' | 'posted' | 'failed' | 'pending_human',
     url?: string,
     failureCode?: string,
@@ -178,6 +178,17 @@ export class DatabaseStorage implements IStorage {
         updates.quikrAttempts = (listing[0].quikrAttempts || 0) + 1;
         updates.quikrLastAttempt = new Date();
       }
+    } else if (platform === 'facebook') {
+      updates.facebookStatus = status;
+      if (url) updates.facebookUrl = url;
+      if (failureCode) updates.facebookFailureCode = failureCode;
+      if (failureReason) updates.facebookFailureReason = failureReason;
+      // Increment attempt counter
+      const listing = await db.select().from(listings).where(eq(listings.id, listingId));
+      if (listing[0]) {
+        updates.facebookAttempts = (listing[0].facebookAttempts || 0) + 1;
+        updates.facebookLastAttempt = new Date();
+      }
     }
     
     await db
@@ -200,10 +211,10 @@ export class DatabaseStorage implements IStorage {
 
     const totalListings = userListings.length;
     const activeListings = userListings.filter(
-      l => l.olxStatus === 'posted' || l.quikrStatus === 'posted'
+      l => l.olxStatus === 'posted' || l.quikrStatus === 'posted' || l.facebookStatus === 'posted'
     ).length;
     const pendingListings = userListings.filter(
-      l => l.olxStatus === 'pending' || l.quikrStatus === 'pending'
+      l => l.olxStatus === 'pending' || l.quikrStatus === 'pending' || l.facebookStatus === 'pending'
     ).length;
     const totalValue = userListings.reduce(
       (sum, l) => sum + parseFloat(l.price), 0
