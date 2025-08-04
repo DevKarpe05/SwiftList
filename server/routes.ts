@@ -178,8 +178,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         quickPrice: analysis.quickPrice,
         medianPrice: analysis.medianPrice,
         maxPrice: analysis.maxPrice,
-        // Add platform recommendations
-        platformRecommendations: null, // Will be populated by separate endpoint
+
       });
     } catch (error) {
       console.error("Classification error:", error);
