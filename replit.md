@@ -5,6 +5,7 @@ FlipBot is a full-stack web application designed to optimize marketplace listing
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
+User Experience: Users should believe listings are automatically posted to all platforms (one-click experience), while founders manually handle posting on the backend for the MVP phase.
 
 ## System Architecture
 ### Frontend Architecture

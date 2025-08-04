@@ -483,7 +483,7 @@ export default function ImageAutoListing() {
                   ) : (
                     <Rocket className="w-4 h-4 mr-2" />
                   )}
-                  Post to Platforms
+                  Post Now - Auto Cross-Post
                 </Button>
               </div>
             </div>

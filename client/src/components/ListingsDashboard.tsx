@@ -27,8 +27,8 @@ export default function ListingsDashboard() {
     },
     onSuccess: () => {
       toast({
-        title: "Retry initiated",
-        description: "We're attempting to repost your listing.",
+        title: "Reposting initiated",
+        description: "We're automatically reposting your listing to the platform.",
       });
       queryClient.invalidateQueries({ queryKey: ['/api/listings'] });
     },
@@ -91,21 +91,28 @@ export default function ListingsDashboard() {
         return (
           <Badge className="status-posted">
             <span className="w-2 h-2 bg-current rounded-full mr-1"></span>
-            Posted
+            Live
           </Badge>
         );
       case 'failed':
         return (
           <Badge className="status-failed">
             <span className="w-2 h-2 bg-current rounded-full mr-1"></span>
-            Failed
+            Issue
+          </Badge>
+        );
+      case 'pending_human':
+        return (
+          <Badge className="status-pending">
+            <span className="w-2 h-2 bg-current rounded-full mr-1"></span>
+            Processing
           </Badge>
         );
       default:
         return (
           <Badge className="status-pending">
             <span className="w-2 h-2 bg-current rounded-full mr-1"></span>
-            Pending
+            Queued
           </Badge>
         );
     }
@@ -176,7 +183,7 @@ export default function ListingsDashboard() {
               {statusFilter === "all" ? "No listings yet" : `No ${statusFilter} listings`}
             </h3>
             <p className="text-slate-500 mb-4">
-              Upload your first product photo to get started with AI-powered listings.
+              Upload your first product photo and we'll automatically post it to all major marketplaces.
             </p>
             <Button className="flipbot-gradient">
               <Plus className="w-4 h-4 mr-2" />

@@ -60,8 +60,8 @@ export default function Home() {
               Turn Your Photos Into Profitable Listings
             </h1>
             <p className="text-lg text-slate-600 max-w-2xl mx-auto">
-              Upload a product photo and let our AI generate optimized titles, descriptions, 
-              and pricing for OLX, Quikr, and Facebook Marketplace.
+              Upload a product photo and we'll automatically post your optimized listing 
+              to OLX, Quikr, and Facebook Marketplace within minutes.
             </p>
           </div>
           
