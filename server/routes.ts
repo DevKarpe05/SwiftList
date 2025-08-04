@@ -518,7 +518,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Listings endpoints
   app.post('/api/listings', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const listingData = insertListingSchema.parse({
         ...req.body,
         userId,
@@ -588,7 +588,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get('/api/listings', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const listings = await storage.getListingsByUserId(userId);
       res.json(listings);
     } catch (error) {
@@ -605,7 +605,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Check if user owns this listing
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       if (listing.userId !== userId) {
         return res.status(403).json({ message: "Access denied" });
       }
@@ -619,7 +619,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch('/api/listings/:id', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const listing = await storage.getListing(req.params.id);
       
       if (!listing || listing.userId !== userId) {
@@ -647,7 +647,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete('/api/listings/:id', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const listing = await storage.getListing(req.params.id);
       
       if (!listing || listing.userId !== userId) {
@@ -672,7 +672,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Verify user owns the listing
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const listing = await storage.getListing(listingId);
       
       if (!listing || listing.userId !== userId) {
@@ -728,7 +728,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Stats endpoint
   app.get('/api/stats', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const stats = await storage.getUserStats(userId);
       res.json(stats);
     } catch (error) {
@@ -740,7 +740,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Retry failed posting endpoint
   app.post('/api/listings/:id/retry', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const listing = await storage.getListing(req.params.id);
       
       if (!listing || listing.userId !== userId) {
