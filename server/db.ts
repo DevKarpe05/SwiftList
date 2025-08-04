@@ -38,8 +38,12 @@ export async function testConnection() {
     await pool.query('SELECT 1');
     console.log('✅ Database connection successful');
     connectionTested = true;
-  } catch (error) {
-    console.error('❌ Database connection failed:', error);
+  } catch (error: any) {
+    console.error('❌ Database connection failed:', error.message);
+    connectionTested = false; // Allow retries
+    if (error.message && error.message.includes('endpoint has been disabled')) {
+      throw new Error('Database endpoint disabled');
+    }
     throw error;
   }
 }

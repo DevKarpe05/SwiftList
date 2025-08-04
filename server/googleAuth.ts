@@ -10,26 +10,25 @@ if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
   throw new Error("Google OAuth credentials not provided. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET environment variables.");
 }
 
-export function getSession() {
+export async function getSession() {
   const sessionTtl = 7 * 24 * 60 * 60 * 1000; // 1 week
   
   // Try to use PostgreSQL session store, fallback to memory store
   let sessionStore;
   
   try {
-    // Check if database is available
-    if (process.env.DATABASE_URL && !process.env.DATABASE_URL.includes('disabled')) {
-      const pgStore = connectPg(session);
-      sessionStore = new pgStore({
-        conString: process.env.DATABASE_URL,
-        createTableIfMissing: true,
-        ttl: sessionTtl,
-        tableName: "sessions",
-      });
-      console.log("Using PostgreSQL session store");
-    } else {
-      throw new Error("Database not available");
-    }
+    // Test database connection first
+    const { testConnection } = await import("./db");
+    await testConnection();
+    
+    const pgStore = connectPg(session);
+    sessionStore = new pgStore({
+      conString: process.env.DATABASE_URL,
+      createTableIfMissing: true,
+      ttl: sessionTtl,
+      tableName: "sessions",
+    });
+    console.log("Using PostgreSQL session store");
   } catch (error: any) {
     console.warn("PostgreSQL session store failed, using memory store:", error.message);
     const MemStore = MemoryStore(session);
@@ -37,6 +36,7 @@ export function getSession() {
       checkPeriod: 86400000, // prune expired entries every 24h
       ttl: sessionTtl,
     });
+    console.log("Using memory session store");
   }
   
   return session({
@@ -54,7 +54,7 @@ export function getSession() {
 
 export async function setupGoogleAuth(app: Express) {
   app.set("trust proxy", 1);
-  app.use(getSession());
+  app.use(await getSession());
   app.use(passport.initialize());
   app.use(passport.session());
 
