@@ -4,7 +4,7 @@ import { Sparkles, Upload, Brain, Zap, TrendingUp, Shield } from "lucide-react";
 
 export default function Landing() {
   const handleLogin = () => {
-    window.location.href = "/api/login";
+    window.location.href = "/api/auth/google";
   };
 
   return (
@@ -20,7 +20,7 @@ export default function Landing() {
               <span className="text-xl font-bold text-slate-900">FlipBot</span>
             </div>
             <Button onClick={handleLogin} className="flipbot-gradient">
-              Get Started
+              Sign in with Google
             </Button>
           </div>
         </div>
@@ -43,7 +43,7 @@ export default function Landing() {
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Button onClick={handleLogin} size="lg" className="flipbot-gradient text-lg px-8 py-3">
                 <Upload className="w-5 h-5 mr-2" />
-                Start Listing Now
+                Sign in with Google
               </Button>
               <Button variant="outline" size="lg" className="text-lg px-8 py-3">
                 Watch Demo

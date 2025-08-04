@@ -27,7 +27,7 @@ Preferred communication style: Simple, everyday language.
 - **Key Tables**: `users`, `listings`, `title_suggestions`, `sessions`
 
 ### Key Components
-- **Authentication System**: Replit OAuth with PostgreSQL-backed sessions.
+- **Authentication System**: Google OAuth with PostgreSQL-backed sessions using Passport.js.
 - **AI-Powered Copy Generation**: Uses OpenAI GPT-4 Vision for image analysis and GPT-4 for text generation, with Zod schema validation for AI responses.
 - **Image Processing Pipeline**: Multer for uploads, local storage, and Express static serving. Supports multiple images.
 - **Listing Management**: CRUD operations for listings with status tracking and analytics.
