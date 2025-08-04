@@ -8,6 +8,7 @@ import { storage } from "./storage";
 import { setupGoogleAuth, isAuthenticated } from "./googleAuth";
 import { copyService } from "./services/openai";
 import { platformRecommendationService } from "./services/platformRecommendation";
+import { ClipDropService } from "./services/clipdropService";
 import { insertListingSchema } from "@shared/schema";
 import { z } from "zod";
 // Import queue functions (only when Redis is available)
@@ -969,6 +970,206 @@ export async function registerRoutes(app: Express): Promise<Server> {
         success: false,
         message: 'Failed to run OLX posting test',
         error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
+  // Image enhancement routes using ClipDrop API
+  
+  // Upscale image endpoint
+  app.post('/api/enhance/upscale', upload.single('image'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No image file provided" });
+      }
+
+      const { targetWidth, targetHeight } = req.body;
+      
+      if (!targetWidth || !targetHeight) {
+        return res.status(400).json({ message: "Target width and height are required" });
+      }
+
+      const clipdropService = new ClipDropService();
+      const imagePath = req.file.path;
+      
+      console.log(`🔍 Upscaling image to ${targetWidth}x${targetHeight}...`);
+      
+      const upscaledBuffer = await clipdropService.upscaleImage(imagePath, {
+        targetWidth: parseInt(targetWidth),
+        targetHeight: parseInt(targetHeight)
+      });
+
+      // Save the enhanced image
+      const enhancedFilename = await clipdropService.saveEnhancedImage(
+        upscaledBuffer, 
+        req.file.originalname, 
+        'upscaled'
+      );
+
+      // Clean up original uploaded file
+      fs.unlinkSync(imagePath);
+
+      const enhancedUrl = `${req.protocol}://${req.get('host')}/uploads/${enhancedFilename}`;
+
+      res.json({
+        success: true,
+        message: 'Image upscaled successfully',
+        originalImage: `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`,
+        enhancedImage: enhancedUrl,
+        enhancedFilename,
+        dimensions: { width: parseInt(targetWidth), height: parseInt(targetHeight) }
+      });
+
+    } catch (error) {
+      console.error('Image upscaling error:', error);
+      // Clean up uploaded file if it exists
+      if (req.file?.path && fs.existsSync(req.file.path)) {
+        fs.unlinkSync(req.file.path);
+      }
+      res.status(500).json({ 
+        success: false,
+        message: error instanceof Error ? error.message : "Failed to upscale image" 
+      });
+    }
+  });
+
+  // Remove background endpoint
+  app.post('/api/enhance/remove-background', upload.single('image'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No image file provided" });
+      }
+
+      const { transparencyHandling = 'return_input_if_non_opaque' } = req.body;
+      
+      const clipdropService = new ClipDropService();
+      const imagePath = req.file.path;
+      
+      console.log('🎨 Removing background from image...');
+      
+      const processedBuffer = await clipdropService.removeBackground(imagePath, {
+        transparencyHandling
+      });
+
+      // Save the enhanced image
+      const enhancedFilename = await clipdropService.saveEnhancedImage(
+        processedBuffer, 
+        req.file.originalname, 
+        'no-bg'
+      );
+
+      // Clean up original uploaded file
+      fs.unlinkSync(imagePath);
+
+      const enhancedUrl = `${req.protocol}://${req.get('host')}/uploads/${enhancedFilename}`;
+
+      res.json({
+        success: true,
+        message: 'Background removed successfully',
+        originalImage: `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`,
+        enhancedImage: enhancedUrl,
+        enhancedFilename,
+        transparencyHandling
+      });
+
+    } catch (error) {
+      console.error('Background removal error:', error);
+      // Clean up uploaded file if it exists
+      if (req.file?.path && fs.existsSync(req.file.path)) {
+        fs.unlinkSync(req.file.path);
+      }
+      res.status(500).json({ 
+        success: false,
+        message: error instanceof Error ? error.message : "Failed to remove background" 
+      });
+    }
+  });
+
+  // Combined enhancement endpoint (upscale + remove background)
+  app.post('/api/enhance/combo', upload.single('image'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No image file provided" });
+      }
+
+      const { targetWidth, targetHeight, removeBackground = false } = req.body;
+      
+      const clipdropService = new ClipDropService();
+      let imagePath = req.file.path;
+      let processedBuffer: Buffer;
+      let enhancements: string[] = [];
+
+      console.log('✨ Starting combined image enhancement...');
+
+      // Step 1: Remove background if requested
+      if (removeBackground === 'true' || removeBackground === true) {
+        console.log('🎨 Step 1: Removing background...');
+        processedBuffer = await clipdropService.removeBackground(imagePath);
+        
+        // Save intermediate result
+        const tempFilename = await clipdropService.saveEnhancedImage(
+          processedBuffer, 
+          req.file.originalname, 
+          'temp-no-bg'
+        );
+        
+        // Clean up original and use processed image for next step
+        fs.unlinkSync(imagePath);
+        imagePath = path.join(process.cwd(), 'uploads', tempFilename);
+        enhancements.push('background-removed');
+      }
+
+      // Step 2: Upscale if dimensions provided
+      if (targetWidth && targetHeight) {
+        console.log(`🔍 Step 2: Upscaling to ${targetWidth}x${targetHeight}...`);
+        processedBuffer = await clipdropService.upscaleImage(imagePath, {
+          targetWidth: parseInt(targetWidth),
+          targetHeight: parseInt(targetHeight)
+        });
+        enhancements.push('upscaled');
+        
+        // Clean up intermediate file
+        fs.unlinkSync(imagePath);
+      } else if (removeBackground) {
+        // If only background removal was done, use that buffer
+        processedBuffer = processedBuffer!;
+      } else {
+        return res.status(400).json({ 
+          message: "Either provide target dimensions for upscaling or set removeBackground to true" 
+        });
+      }
+
+      // Save the final enhanced image
+      const enhancementLabel = enhancements.join('-');
+      const enhancedFilename = await clipdropService.saveEnhancedImage(
+        processedBuffer, 
+        req.file.originalname, 
+        enhancementLabel
+      );
+
+      const enhancedUrl = `${req.protocol}://${req.get('host')}/uploads/${enhancedFilename}`;
+
+      res.json({
+        success: true,
+        message: `Image enhanced successfully (${enhancements.join(' + ')})`,
+        originalImage: `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`,
+        enhancedImage: enhancedUrl,
+        enhancedFilename,
+        enhancements,
+        ...(targetWidth && targetHeight && { 
+          dimensions: { width: parseInt(targetWidth), height: parseInt(targetHeight) } 
+        })
+      });
+
+    } catch (error) {
+      console.error('Combined enhancement error:', error);
+      // Clean up any uploaded files
+      if (req.file?.path && fs.existsSync(req.file.path)) {
+        fs.unlinkSync(req.file.path);
+      }
+      res.status(500).json({ 
+        success: false,
+        message: error instanceof Error ? error.message : "Failed to enhance image" 
       });
     }
   });

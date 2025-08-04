@@ -35,6 +35,13 @@ export default function Navigation() {
                 Progressive Flow
               </a>
               <a 
+                href="/enhance" 
+                className="text-slate-700 hover:text-purple-600 transition-colors font-medium flex items-center gap-1"
+              >
+                <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">AI</span>
+                Enhance Images
+              </a>
+              <a 
                 href="#dashboard-section" 
                 className="text-slate-700 hover:text-purple-600 transition-colors font-medium"
               >
