@@ -3,6 +3,7 @@ import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 import session from "express-session";
 import type { Express, RequestHandler } from "express";
 import connectPg from "connect-pg-simple";
+import MemoryStore from "memorystore";
 import { storage } from "./storage";
 
 if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
@@ -11,13 +12,32 @@ if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
 
 export function getSession() {
   const sessionTtl = 7 * 24 * 60 * 60 * 1000; // 1 week
-  const pgStore = connectPg(session);
-  const sessionStore = new pgStore({
-    conString: process.env.DATABASE_URL,
-    createTableIfMissing: true,
-    ttl: sessionTtl,
-    tableName: "sessions",
-  });
+  
+  // Try to use PostgreSQL session store, fallback to memory store
+  let sessionStore;
+  
+  try {
+    // Check if database is available
+    if (process.env.DATABASE_URL && !process.env.DATABASE_URL.includes('disabled')) {
+      const pgStore = connectPg(session);
+      sessionStore = new pgStore({
+        conString: process.env.DATABASE_URL,
+        createTableIfMissing: true,
+        ttl: sessionTtl,
+        tableName: "sessions",
+      });
+      console.log("Using PostgreSQL session store");
+    } else {
+      throw new Error("Database not available");
+    }
+  } catch (error: any) {
+    console.warn("PostgreSQL session store failed, using memory store:", error.message);
+    const MemStore = MemoryStore(session);
+    sessionStore = new MemStore({
+      checkPeriod: 86400000, // prune expired entries every 24h
+      ttl: sessionTtl,
+    });
+  }
   
   return session({
     secret: process.env.SESSION_SECRET || 'flipbot-dev-secret-key-change-in-production',
