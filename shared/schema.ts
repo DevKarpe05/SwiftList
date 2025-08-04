@@ -47,6 +47,8 @@ export const listings = pgTable("listings", {
   additionalImages: text("additional_images").array().$default(() => []),
   category: varchar("category"),
   condition: varchar("condition", { length: 50 }),
+  brand: varchar("brand"),
+  model: varchar("model"),
   isVerified: boolean("is_verified").default(false),
   olxStatus: varchar("olx_status", { length: 20 }).default("pending"),
   quikrStatus: varchar("quikr_status", { length: 20 }).default("pending"),

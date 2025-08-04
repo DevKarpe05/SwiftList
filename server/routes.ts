@@ -519,6 +519,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/listings', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.id;
+      console.log('📋 Creating listing for user:', userId);
+      console.log('📋 Request body:', JSON.stringify(req.body, null, 2));
+      
       const listingData = insertListingSchema.parse({
         ...req.body,
         userId,

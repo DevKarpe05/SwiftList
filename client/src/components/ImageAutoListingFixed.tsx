@@ -263,21 +263,31 @@ export default function ImageAutoListingFixed() {
     });
 
     try {
-      // Create listing in database
+      // Create listing in database - ensure all required fields match schema
+      const priceValue = String(selectedPrice || listingData.pricing.medianPrice);
       const listingPayload = {
         title: listingData.title,
         description: listingData.description,
-        price: selectedPrice || listingData.pricing.medianPrice,
+        price: priceValue,
         imageUrl: listingData.imageUrl,
         category: listingData.category || 'general',
         condition: listingData.condition || 'good',
-        brand: listingData.brand,
-        model: listingData.model
+        // Optional brand/model fields
+        ...(listingData.brand && { brand: listingData.brand }),
+        ...(listingData.model && { model: listingData.model }),
+        // Pricing strategy data
+        pricingStrategy: selectedPriceType || 'balanced',
+        medianPrice: String(listingData.pricing.medianPrice || priceValue),
+        quickPrice: String(listingData.pricing.quickPrice || priceValue),
+        maxPrice: String(listingData.pricing.maxPrice || priceValue)
       };
 
       const response = await apiRequest('POST', '/api/listings', listingPayload);
       
       if (response.ok) {
+        const createdListing = await response.json();
+        console.log('✅ Listing created successfully:', createdListing);
+        
         // Invalidate listings cache to update dashboard
         await queryClient.invalidateQueries({ queryKey: ['/api/listings'] });
         await queryClient.invalidateQueries({ queryKey: ['/api/stats'] });
@@ -287,12 +297,15 @@ export default function ImageAutoListingFixed() {
           description: "Your listing has been posted to all platforms and is now visible in your dashboard",
         });
       } else {
-        throw new Error('Failed to create listing');
+        const errorData = await response.json();
+        console.error('❌ Listing creation failed:', errorData);
+        throw new Error(errorData.message || 'Failed to create listing');
       }
-    } catch (error) {
+    } catch (error: any) {
+      console.error('❌ Post to marketplace error:', error);
       toast({
         title: "Posting Failed",
-        description: "Unable to post to platforms. Please try again.",
+        description: error.message || "Unable to post to platforms. Please try again.",
         variant: "destructive",
       });
     }
