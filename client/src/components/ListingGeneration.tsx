@@ -31,6 +31,7 @@ interface ListingGenerationProps {
   onStartOver: () => void;
   onPostToMarketplace?: () => void;
   onPriceChange?: (price: number) => void;
+  onPriceTypeChange?: (strategy: string) => void;
 }
 
 export function ListingGeneration({ 
@@ -38,7 +39,8 @@ export function ListingGeneration({
   imageUrl, 
   onStartOver,
   onPostToMarketplace,
-  onPriceChange 
+  onPriceChange,
+  onPriceTypeChange 
 }: ListingGenerationProps) {
   const { toast } = useToast();
   const [selectedPrice, setSelectedPrice] = useState<number>(listingData.pricing.medianPrice);
@@ -60,6 +62,15 @@ export function ListingGeneration({
     setEditPrice(price.toString());
     setIsEditingPrice(false);
     onPriceChange?.(price);
+    
+    // Map display strategy to database enum
+    const strategyMap: { [key: string]: string } = {
+      'Quick Sale': 'quick',
+      'Recommended': 'balanced', 
+      'Max Cash': 'max',
+      'Custom': 'balanced'
+    };
+    onPriceTypeChange?.(strategyMap[strategy] || 'balanced');
   };
 
   const handleEditPrice = () => {
@@ -74,6 +85,7 @@ export function ListingGeneration({
       setSelectedStrategy("Custom");
       setIsEditingPrice(false);
       onPriceChange?.(price);
+      onPriceTypeChange?.('balanced'); // Custom prices default to balanced strategy
       toast({
         title: "Price Updated",
         description: `Custom price set: ₹${price.toLocaleString()}`,

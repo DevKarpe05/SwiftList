@@ -34,6 +34,7 @@ export default function ImageAutoListingFixed() {
   const [classificationResult, setClassificationResult] = useState<ClassificationResult | null>(null);
   const [listingData, setListingData] = useState<any>(null);
   const [selectedPrice, setSelectedPrice] = useState<number>(0);
+  const [selectedPriceType, setSelectedPriceType] = useState<string>('balanced');
   const [userDetails, setUserDetails] = useState({
     condition: 'good',
     storage: '',
@@ -555,6 +556,7 @@ export default function ImageAutoListingFixed() {
               onStartOver={handleStartOver}
               onPostToMarketplace={handlePostToMarketplace}
               onPriceChange={setSelectedPrice}
+              onPriceTypeChange={setSelectedPriceType}
             />
           </div>
         </div>
