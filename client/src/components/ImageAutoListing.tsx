@@ -4,6 +4,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -11,9 +12,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { apiRequest } from "@/lib/queryClient";
 import { isUnauthorizedError } from "@/lib/authUtils";
-import { CloudUpload, Sparkles, Loader2, Zap, Save, Rocket } from "lucide-react";
+import { CloudUpload, Sparkles, Loader2, Zap, Save, Rocket, Scissors } from "lucide-react";
 import { ProgressiveListingFlow } from "./ProgressiveListingFlow";
 import SmartPricingForm from "./SmartPricingForm";
+import { ImageEnhancementService } from "@/lib/imageEnhancement";
 
 
 interface TitleSuggestion {
@@ -48,6 +50,10 @@ export default function ImageAutoListing() {
   const [customTitle, setCustomTitle] = useState<string>('');
   const [description, setDescription] = useState<string>('');
   const [price, setPrice] = useState<number>(0);
+  const [autoEnhance, setAutoEnhance] = useState(true);
+  const [enhanceUpscale, setEnhanceUpscale] = useState(true);
+  const [enhanceBackground, setEnhanceBackground] = useState(false);
+  const [isEnhancing, setIsEnhancing] = useState(false);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -135,7 +141,7 @@ export default function ImageAutoListing() {
     },
   });
 
-  const handleFileSelect = (files: File[]) => {
+  const handleFileSelect = async (files: File[]) => {
     // Validate files
     const validFiles = files.filter(file => {
       if (!file.type.startsWith('image/')) {
@@ -160,7 +166,7 @@ export default function ImageAutoListing() {
     if (validFiles.length === 0) return;
 
     // Limit to 5 images max
-    const filesToProcess = validFiles.slice(0, 5);
+    let filesToProcess = validFiles.slice(0, 5);
     if (validFiles.length > 5) {
       toast({
         title: "Too many images",
@@ -172,8 +178,65 @@ export default function ImageAutoListing() {
     setSelectedFiles(filesToProcess);
     const urls = filesToProcess.map(file => URL.createObjectURL(file));
     setPreviewUrls(urls);
+
+    // Auto-enhance images if enabled
+    if (autoEnhance && (enhanceUpscale || enhanceBackground)) {
+      setIsEnhancing(true);
+      
+      try {
+        toast({
+          title: "Enhancing Images",
+          description: `${enhanceUpscale ? 'Upscaling' : ''}${enhanceUpscale && enhanceBackground ? ' and ' : ''}${enhanceBackground ? 'removing backgrounds' : ''} for better AI analysis...`,
+        });
+
+        const enhancedFiles = await Promise.all(
+          filesToProcess.map(async (file) => {
+            const result = await ImageEnhancementService.enhanceImage(file, {
+              upscale: enhanceUpscale,
+              removeBackground: enhanceBackground,
+              targetWidth: 2048,
+              targetHeight: 2048,
+            });
+
+            if (result.success && result.enhancedImage) {
+              // Convert enhanced image URL back to file
+              const enhancedFile = await ImageEnhancementService.urlToFile(
+                result.enhancedImage, 
+                `enhanced_${file.name}`
+              );
+              return enhancedFile;
+            } else {
+              console.warn(`Enhancement failed for ${file.name}:`, result.error);
+              return file; // Fall back to original
+            }
+          })
+        );
+
+        filesToProcess = enhancedFiles;
+        setSelectedFiles(enhancedFiles);
+        
+        // Update preview URLs with enhanced images
+        const enhancedUrls = enhancedFiles.map(file => URL.createObjectURL(file));
+        setPreviewUrls(enhancedUrls);
+
+        toast({
+          title: "Enhancement Complete",
+          description: "Images enhanced successfully. Analyzing...",
+        });
+        
+      } catch (error) {
+        console.error('Enhancement error:', error);
+        toast({
+          title: "Enhancement Warning",
+          description: "Some images couldn't be enhanced. Using originals.",
+          variant: "destructive",
+        });
+      } finally {
+        setIsEnhancing(false);
+      }
+    }
     
-    // Start classification with all files
+    // Start classification with processed files
     classifyMutation.mutate(filesToProcess);
   };
 
@@ -318,8 +381,54 @@ export default function ImageAutoListing() {
             )}
           </div>
 
+          {/* Enhancement Options */}
+          <div className="mt-4 p-4 bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg border border-blue-200">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center space-x-2">
+                <Zap className="w-4 h-4 text-blue-600" />
+                <Label className="text-sm font-medium text-slate-700">Auto-Enhance Images</Label>
+              </div>
+              <Switch
+                checked={autoEnhance}
+                onCheckedChange={setAutoEnhance}
+              />
+            </div>
+            
+            {autoEnhance && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <Zap className="w-3 h-3 text-purple-600" />
+                    <Label className="text-xs text-slate-600">Upscale to 2048x2048</Label>
+                  </div>
+                  <Switch
+                    checked={enhanceUpscale}
+                    onCheckedChange={setEnhanceUpscale}
+                    size="sm"
+                  />
+                </div>
+                
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <Scissors className="w-3 h-3 text-green-600" />
+                    <Label className="text-xs text-slate-600">Remove Background</Label>
+                  </div>
+                  <Switch
+                    checked={enhanceBackground}
+                    onCheckedChange={setEnhanceBackground}
+                    size="sm"
+                  />
+                </div>
+                
+                <p className="text-xs text-slate-500">
+                  Enhanced images improve AI analysis accuracy for better listings
+                </p>
+              </div>
+            )}
+          </div>
+
           {/* Upload Progress */}
-          {classifyMutation.isPending && (
+          {(classifyMutation.isPending || isEnhancing) && (
             <div className="mt-4">
               <div className="flex items-center space-x-3">
                 <div className="flex-1 bg-slate-200 rounded-full h-2">
@@ -327,7 +436,12 @@ export default function ImageAutoListing() {
                 </div>
                 <Loader2 className="w-4 h-4 animate-spin text-purple-600" />
               </div>
-              <p className="text-sm text-slate-500 mt-2">AI scanning product details • Estimated time: 10-15 seconds</p>
+              <p className="text-sm text-slate-500 mt-2">
+                {isEnhancing 
+                  ? "Enhancing images for better AI analysis..." 
+                  : "AI scanning product details • Estimated time: 10-15 seconds"
+                }
+              </p>
             </div>
           )}
         </CardContent>

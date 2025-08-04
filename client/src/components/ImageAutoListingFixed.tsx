@@ -4,13 +4,15 @@ import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { CloudUpload, Sparkles, Loader2, RotateCcw, Smartphone, Car, Laptop } from "lucide-react";
+import { CloudUpload, Sparkles, Loader2, RotateCcw, Smartphone, Car, Laptop, Zap, Scissors } from "lucide-react";
 import { ListingGeneration } from "./ListingGeneration";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ImageEnhancementService } from "@/lib/imageEnhancement";
 
 interface ClassificationResult {
   suggestions: Array<{
@@ -44,6 +46,10 @@ export default function ImageAutoListingFixed() {
     additionalDetails: ''
   });
   const [isDragOver, setIsDragOver] = useState(false);
+  const [autoEnhance, setAutoEnhance] = useState(true);
+  const [enhanceUpscale, setEnhanceUpscale] = useState(true);
+  const [enhanceBackground, setEnhanceBackground] = useState(false);
+  const [isEnhancing, setIsEnhancing] = useState(false);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -212,10 +218,68 @@ export default function ImageAutoListingFixed() {
     setIsDragOver(false);
   };
 
-  const handleUpload = () => {
-    if (selectedFiles.length > 0) {
-      generateListingMutation.mutate(selectedFiles);
+  const handleUpload = async () => {
+    if (selectedFiles.length === 0) return;
+
+    let filesToProcess = selectedFiles;
+
+    // Auto-enhance images if enabled
+    if (autoEnhance && (enhanceUpscale || enhanceBackground)) {
+      setIsEnhancing(true);
+      
+      try {
+        toast({
+          title: "Enhancing Images",
+          description: `${enhanceUpscale ? 'Upscaling' : ''}${enhanceUpscale && enhanceBackground ? ' and ' : ''}${enhanceBackground ? 'removing backgrounds' : ''} for better AI analysis...`,
+        });
+
+        const enhancedFiles = await Promise.all(
+          selectedFiles.map(async (file) => {
+            const result = await ImageEnhancementService.enhanceImage(file, {
+              upscale: enhanceUpscale,
+              removeBackground: enhanceBackground,
+              targetWidth: 2048,
+              targetHeight: 2048,
+            });
+
+            if (result.success && result.enhancedImage) {
+              // Convert enhanced image URL back to file
+              const enhancedFile = await ImageEnhancementService.urlToFile(
+                result.enhancedImage, 
+                `enhanced_${file.name}`
+              );
+              return enhancedFile;
+            } else {
+              console.warn(`Enhancement failed for ${file.name}:`, result.error);
+              return file; // Fall back to original
+            }
+          })
+        );
+
+        filesToProcess = enhancedFiles;
+        
+        // Update preview URLs with enhanced images
+        const enhancedUrls = enhancedFiles.map(file => URL.createObjectURL(file));
+        setPreviewUrls(enhancedUrls);
+
+        toast({
+          title: "Enhancement Complete",
+          description: "Images enhanced successfully. Generating listing...",
+        });
+        
+      } catch (error) {
+        console.error('Enhancement error:', error);
+        toast({
+          title: "Enhancement Warning",
+          description: "Some images couldn't be enhanced. Using originals.",
+          variant: "destructive",
+        });
+      } finally {
+        setIsEnhancing(false);
+      }
     }
+
+    generateListingMutation.mutate(filesToProcess);
   };
 
   // Handle detail changes with debounced auto-update
@@ -373,13 +437,65 @@ export default function ImageAutoListingFixed() {
                 </div>
               ))}
             </div>
+
+            {/* Enhancement Options */}
+            <div className="mt-4 p-4 bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg border border-blue-200">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center space-x-2">
+                  <Zap className="w-4 h-4 text-blue-600" />
+                  <Label className="text-sm font-medium text-slate-700">Auto-Enhance Images</Label>
+                </div>
+                <Switch
+                  checked={autoEnhance}
+                  onCheckedChange={setAutoEnhance}
+                />
+              </div>
+              
+              {autoEnhance && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      <Zap className="w-3 h-3 text-purple-600" />
+                      <Label className="text-xs text-slate-600">Upscale to 2048x2048</Label>
+                    </div>
+                    <Switch
+                      checked={enhanceUpscale}
+                      onCheckedChange={setEnhanceUpscale}
+                      size="sm"
+                    />
+                  </div>
+                  
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      <Scissors className="w-3 h-3 text-green-600" />
+                      <Label className="text-xs text-slate-600">Remove Background</Label>
+                    </div>
+                    <Switch
+                      checked={enhanceBackground}
+                      onCheckedChange={setEnhanceBackground}
+                      size="sm"
+                    />
+                  </div>
+                  
+                  <p className="text-xs text-slate-500">
+                    Enhanced images improve AI analysis accuracy for better listings
+                  </p>
+                </div>
+              )}
+            </div>
+
             <Button
               onClick={handleUpload}
-              disabled={generateListingMutation.isPending}
+              disabled={generateListingMutation.isPending || isEnhancing}
               className="w-full mt-4"
               size="lg"
             >
-              {generateListingMutation.isPending ? (
+              {isEnhancing ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Enhancing Images...
+                </>
+              ) : generateListingMutation.isPending ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                   Generating Smart Listing...
