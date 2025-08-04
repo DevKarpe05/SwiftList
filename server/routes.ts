@@ -156,7 +156,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`📸 Processing ${imageUrls.length} images for AI analysis`);
 
-      // Get AI analysis (primary image + additional context from other images)
+      // Get AI analysis using ChatGPT 4o pricing (primary image + additional context from other images)
       const analysis = await copyService.generateCopy(titleHint, imageUrls[0], condition, imageUrls.slice(1));
 
       res.json({

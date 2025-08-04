@@ -30,38 +30,35 @@ export class CopyService {
     condition: 'new' | 'like-new' | 'good' | 'fair' | 'needs-repair',
     additionalImageUrls: string[] = []
   ): Promise<AutoCopy> {
-    // Try advanced pricing with comparables first
+    // Try ChatGPT 4o pricing first
     try {
-      const { advancedPricingService } = await import('./advancedPricing');
+      const { ChatGPTPricingService } = await import('./chatgptPricing');
+      const chatgptPricing = new ChatGPTPricingService();
       
-      // Fetch real marketplace comparables
-      const comps = await advancedPricingService.fetchComparables(titleHint, 'general', 'mumbai');
-      
-      if (comps.length >= 3) {
-        const result = await advancedPricingService.generateAdvancedPricing({
-          image_url: primaryImageUrl,
-          category: 'general',
-          model_hint: titleHint,
-          condition,
-          location: 'Mumbai',
-          comps
-        });
+      const result = await chatgptPricing.generatePricing({
+        image_url: primaryImageUrl,
+        category: 'general',
+        model_hint: titleHint,
+        condition,
+        location: 'Mumbai'
+      });
 
-        return {
-          titleOptions: result.titles,
-          description: result.description,
-          price: result.pricing.balancedPrice,
-          category: 'general',
-          confidence: result.modelConfidence,
-          brand: result.modelGuess.split(' ')[0] || undefined,
-          model: result.modelGuess,
-          quickPrice: result.pricing.quickPrice,
-          medianPrice: result.pricing.balancedPrice,
-          maxPrice: result.pricing.maxPrice,
-        };
-      }
+      console.log(`✅ Using ChatGPT 4o pricing: ${result.modelGuess}`);
+
+      return {
+        titleOptions: result.titles,
+        description: result.description,
+        price: result.pricing.balancedPrice,
+        category: 'general',
+        confidence: result.modelConfidence,
+        brand: result.modelGuess.split(' ')[0] || undefined,
+        model: result.modelGuess,
+        quickPrice: result.pricing.quickPrice,
+        medianPrice: result.pricing.balancedPrice,
+        maxPrice: result.pricing.maxPrice,
+      };
     } catch (error) {
-      console.log('Advanced pricing unavailable, falling back to AI-only approach:', error);
+      console.log('ChatGPT 4o pricing unavailable, falling back to basic AI approach:', error);
     }
 
     // Fallback to original AI-only approach
