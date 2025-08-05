@@ -1,12 +1,6 @@
-import { Pool, neonConfig } from '@neondatabase/serverless';
-import { drizzle } from 'drizzle-orm/neon-serverless';
-import ws from "ws";
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { Pool } from 'pg';
 import * as schema from "@shared/schema";
-
-// Configure Neon with proper WebSocket handling
-neonConfig.webSocketConstructor = ws;
-neonConfig.poolQueryViaFetch = true;
-neonConfig.fetchConnectionCache = true;
 
 if (!process.env.DATABASE_URL) {
   throw new Error(
@@ -14,7 +8,7 @@ if (!process.env.DATABASE_URL) {
   );
 }
 
-// Create pool with better connection handling
+// Create pool with better connection handling for PostgreSQL
 export const pool = new Pool({ 
   connectionString: process.env.DATABASE_URL,
   max: 10,
@@ -27,7 +21,7 @@ pool.on('error', (err) => {
   console.error('Database pool error:', err);
 });
 
-export const db = drizzle({ client: pool, schema });
+export const db = drizzle(pool, { schema });
 
 // Test connection on startup
 let connectionTested = false;

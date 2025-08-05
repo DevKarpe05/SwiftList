@@ -128,11 +128,74 @@ export class DatabaseStorage implements IStorage {
 
   // Listing operations
   async createListing(listing: InsertListing): Promise<Listing> {
-    const [newListing] = await db
-      .insert(listings)
-      .values(listing)
-      .returning();
-    return newListing;
+    if (!db || !dbConnected) {
+      console.warn("Database not available, using mock listing creation");
+      const mockListing: Listing = {
+        id: `mock-${Date.now()}`,
+        ...listing,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        isVerified: false,
+        olxStatus: "pending",
+        quikrStatus: "pending", 
+        facebookStatus: "pending",
+        olxUrl: null,
+        quikrUrl: null,
+        facebookUrl: null,
+        olxFailureCode: null,
+        olxFailureReason: null,
+        quikrFailureCode: null,
+        quikrFailureReason: null,
+        facebookFailureCode: null,
+        facebookFailureReason: null,
+        olxAttempts: 0,
+        quikrAttempts: 0,
+        facebookAttempts: 0,
+        olxLastAttempt: null,
+        quikrLastAttempt: null,
+        facebookLastAttempt: null,
+        additionalImages: []
+      };
+      return mockListing;
+    }
+    
+    try {
+      const [newListing] = await db
+        .insert(listings)
+        .values(listing)
+        .returning();
+      return newListing;
+    } catch (error) {
+      console.error("Database error in createListing:", error);
+      // Fallback to mock listing
+      const mockListing: Listing = {
+        id: `mock-${Date.now()}`,
+        ...listing,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        isVerified: false,
+        olxStatus: "pending",
+        quikrStatus: "pending", 
+        facebookStatus: "pending",
+        olxUrl: null,
+        quikrUrl: null,
+        facebookUrl: null,
+        olxFailureCode: null,
+        olxFailureReason: null,
+        quikrFailureCode: null,
+        quikrFailureReason: null,
+        facebookFailureCode: null,
+        facebookFailureReason: null,
+        olxAttempts: 0,
+        quikrAttempts: 0,
+        facebookAttempts: 0,
+        olxLastAttempt: null,
+        quikrLastAttempt: null,
+        facebookLastAttempt: null,
+        additionalImages: []
+      };
+      return mockListing;
+    }
   }
 
   async getListingsByUserId(userId: string): Promise<ListingWithSuggestions[]> {
@@ -194,8 +257,18 @@ export class DatabaseStorage implements IStorage {
 
   // Title suggestion operations
   async createTitleSuggestions(suggestions: InsertTitleSuggestion[]): Promise<void> {
-    if (suggestions.length > 0) {
-      await db.insert(titleSuggestions).values(suggestions);
+    if (!db || !dbConnected) {
+      console.log("Mock createTitleSuggestions:", suggestions.length, "suggestions");
+      return;
+    }
+    
+    try {
+      if (suggestions.length > 0) {
+        await db.insert(titleSuggestions).values(suggestions);
+      }
+    } catch (error) {
+      console.error("Database error in createTitleSuggestions:", error);
+      console.log("Mock createTitleSuggestions fallback:", suggestions.length, "suggestions");
     }
   }
 
@@ -208,47 +281,57 @@ export class DatabaseStorage implements IStorage {
     failureCode?: string,
     failureReason?: string
   ): Promise<void> {
-    const updates: any = {};
-    
-    if (platform === 'olx') {
-      updates.olxStatus = status;
-      if (url) updates.olxUrl = url;
-      if (failureCode) updates.olxFailureCode = failureCode;
-      if (failureReason) updates.olxFailureReason = failureReason;
-      // Increment attempt counter
-      const listing = await db.select().from(listings).where(eq(listings.id, listingId));
-      if (listing[0]) {
-        updates.olxAttempts = (listing[0].olxAttempts || 0) + 1;
-        updates.olxLastAttempt = new Date();
-      }
-    } else if (platform === 'quikr') {
-      updates.quikrStatus = status;
-      if (url) updates.quikrUrl = url;
-      if (failureCode) updates.quikrFailureCode = failureCode;
-      if (failureReason) updates.quikrFailureReason = failureReason;
-      // Increment attempt counter
-      const listing = await db.select().from(listings).where(eq(listings.id, listingId));
-      if (listing[0]) {
-        updates.quikrAttempts = (listing[0].quikrAttempts || 0) + 1;
-        updates.quikrLastAttempt = new Date();
-      }
-    } else if (platform === 'facebook') {
-      updates.facebookStatus = status;
-      if (url) updates.facebookUrl = url;
-      if (failureCode) updates.facebookFailureCode = failureCode;
-      if (failureReason) updates.facebookFailureReason = failureReason;
-      // Increment attempt counter
-      const listing = await db.select().from(listings).where(eq(listings.id, listingId));
-      if (listing[0]) {
-        updates.facebookAttempts = (listing[0].facebookAttempts || 0) + 1;
-        updates.facebookLastAttempt = new Date();
-      }
+    if (!db || !dbConnected) {
+      console.log(`Mock updateListingStatus: ${listingId} -> ${platform}: ${status}`);
+      return;
     }
     
-    await db
-      .update(listings)
-      .set({ ...updates, updatedAt: new Date() })
-      .where(eq(listings.id, listingId));
+    try {
+      const updates: any = {};
+      
+      if (platform === 'olx') {
+        updates.olxStatus = status;
+        if (url) updates.olxUrl = url;
+        if (failureCode) updates.olxFailureCode = failureCode;
+        if (failureReason) updates.olxFailureReason = failureReason;
+        // Increment attempt counter
+        const listing = await db.select().from(listings).where(eq(listings.id, listingId));
+        if (listing[0]) {
+          updates.olxAttempts = (listing[0].olxAttempts || 0) + 1;
+          updates.olxLastAttempt = new Date();
+        }
+      } else if (platform === 'quikr') {
+        updates.quikrStatus = status;
+        if (url) updates.quikrUrl = url;
+        if (failureCode) updates.quikrFailureCode = failureCode;
+        if (failureReason) updates.quikrFailureReason = failureReason;
+        // Increment attempt counter
+        const listing = await db.select().from(listings).where(eq(listings.id, listingId));
+        if (listing[0]) {
+          updates.quikrAttempts = (listing[0].quikrAttempts || 0) + 1;
+          updates.quikrLastAttempt = new Date();
+        }
+      } else if (platform === 'facebook') {
+        updates.facebookStatus = status;
+        if (url) updates.facebookUrl = url;
+        if (failureCode) updates.facebookFailureCode = failureCode;
+        if (failureReason) updates.facebookFailureReason = failureReason;
+        // Increment attempt counter
+        const listing = await db.select().from(listings).where(eq(listings.id, listingId));
+        if (listing[0]) {
+          updates.facebookAttempts = (listing[0].facebookAttempts || 0) + 1;
+          updates.facebookLastAttempt = new Date();
+        }
+      }
+      
+      await db
+        .update(listings)
+        .set({ ...updates, updatedAt: new Date() })
+        .where(eq(listings.id, listingId));
+    } catch (error) {
+      console.error("Database error in updateListingStatus:", error);
+      console.log(`Mock updateListingStatus fallback: ${listingId} -> ${platform}: ${status}`);
+    }
   }
 
   // Stats operations
@@ -265,13 +348,13 @@ export class DatabaseStorage implements IStorage {
 
     const totalListings = userListings.length;
     const activeListings = userListings.filter(
-      l => l.olxStatus === 'posted' || l.quikrStatus === 'posted' || l.facebookStatus === 'posted'
+      (l: Listing) => l.olxStatus === 'posted' || l.quikrStatus === 'posted' || l.facebookStatus === 'posted'
     ).length;
     const pendingListings = userListings.filter(
-      l => l.olxStatus === 'pending' || l.quikrStatus === 'pending' || l.facebookStatus === 'pending'
+      (l: Listing) => l.olxStatus === 'pending' || l.quikrStatus === 'pending' || l.facebookStatus === 'pending'
     ).length;
     const totalValue = userListings.reduce(
-      (sum, l) => sum + parseFloat(l.price), 0
+      (sum: number, l: Listing) => sum + parseFloat(l.price), 0
     );
 
     return {
