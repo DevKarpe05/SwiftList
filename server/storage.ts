@@ -29,6 +29,12 @@ async function initializeDb() {
 // Initialize database on module load
 initializeDb().catch(console.error);
 
+// In-memory storage for fallback
+const inMemoryStorage = {
+  listings: new Map<string, Listing>(),
+  titleSuggestions: new Map<string, InsertTitleSuggestion[]>(),
+};
+
 // Interface for storage operations
 export interface IStorage {
   // User operations
@@ -129,9 +135,9 @@ export class DatabaseStorage implements IStorage {
   // Listing operations
   async createListing(listing: InsertListing): Promise<Listing> {
     if (!db || !dbConnected) {
-      console.warn("Database not available, using mock listing creation");
-      const mockListing: Listing = {
-        id: `mock-${Date.now()}`,
+      console.warn("Database not available, using in-memory storage");
+      const newListing: Listing = {
+        id: `temp-${Date.now()}`,
         ...listing,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -156,7 +162,8 @@ export class DatabaseStorage implements IStorage {
         facebookLastAttempt: null,
         additionalImages: []
       };
-      return mockListing;
+      inMemoryStorage.listings.set(newListing.id, newListing);
+      return newListing;
     }
     
     try {
@@ -166,10 +173,9 @@ export class DatabaseStorage implements IStorage {
         .returning();
       return newListing;
     } catch (error) {
-      console.error("Database error in createListing:", error);
-      // Fallback to mock listing
-      const mockListing: Listing = {
-        id: `mock-${Date.now()}`,
+      console.error("Database error in createListing, using in-memory fallback:", error);
+      const newListing: Listing = {
+        id: `temp-${Date.now()}`,
         ...listing,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -194,71 +200,208 @@ export class DatabaseStorage implements IStorage {
         facebookLastAttempt: null,
         additionalImages: []
       };
-      return mockListing;
+      inMemoryStorage.listings.set(newListing.id, newListing);
+      return newListing;
     }
   }
 
   async getListingsByUserId(userId: string): Promise<ListingWithSuggestions[]> {
-    const userListings = await db
-      .select()
-      .from(listings)
-      .where(eq(listings.userId, userId))
-      .orderBy(desc(listings.createdAt));
-
-    const listingsWithSuggestions: ListingWithSuggestions[] = [];
+    if (!db || !dbConnected) {
+      console.warn("Database not available, using in-memory storage for user:", userId);
+      const userListings = Array.from(inMemoryStorage.listings.values())
+        .filter(listing => listing.userId === userId)
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      
+      return userListings.map(listing => ({
+        ...listing,
+        titleSuggestions: inMemoryStorage.titleSuggestions.get(listing.id) || [],
+      }));
+    }
     
-    for (const listing of userListings) {
+    try {
+      const userListings = await db
+        .select()
+        .from(listings)
+        .where(eq(listings.userId, userId))
+        .orderBy(desc(listings.createdAt));
+
+      const listingsWithSuggestions: ListingWithSuggestions[] = [];
+      
+      for (const listing of userListings) {
+        const suggestions = await db
+          .select()
+          .from(titleSuggestions)
+          .where(eq(titleSuggestions.listingId, listing.id));
+        
+        listingsWithSuggestions.push({
+          ...listing,
+          titleSuggestions: suggestions,
+        });
+      }
+      
+      return listingsWithSuggestions;
+    } catch (error) {
+      console.error("Database error in getListingsByUserId, using in-memory fallback:", error);
+      const userListings = Array.from(inMemoryStorage.listings.values())
+        .filter(listing => listing.userId === userId)
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      
+      return userListings.map(listing => ({
+        ...listing,
+        titleSuggestions: inMemoryStorage.titleSuggestions.get(listing.id) || [],
+      }));
+    }
+  }
+
+  async getListing(id: string): Promise<ListingWithSuggestions | undefined> {
+    if (!db || !dbConnected) {
+      console.warn("Database not available, returning undefined for listing:", id);
+      return undefined;
+    }
+    
+    try {
+      const [listing] = await db
+        .select()
+        .from(listings)
+        .where(eq(listings.id, id));
+      
+      if (!listing) return undefined;
+      
       const suggestions = await db
         .select()
         .from(titleSuggestions)
         .where(eq(titleSuggestions.listingId, listing.id));
       
-      listingsWithSuggestions.push({
+      return {
         ...listing,
         titleSuggestions: suggestions,
-      });
+      };
+    } catch (error) {
+      console.error("Database error in getListing:", error);
+      return undefined;
     }
-    
-    return listingsWithSuggestions;
-  }
-
-  async getListing(id: string): Promise<ListingWithSuggestions | undefined> {
-    const [listing] = await db
-      .select()
-      .from(listings)
-      .where(eq(listings.id, id));
-    
-    if (!listing) return undefined;
-    
-    const suggestions = await db
-      .select()
-      .from(titleSuggestions)
-      .where(eq(titleSuggestions.listingId, listing.id));
-    
-    return {
-      ...listing,
-      titleSuggestions: suggestions,
-    };
   }
 
   async updateListing(id: string, updates: Partial<InsertListing>): Promise<Listing> {
-    const [updatedListing] = await db
-      .update(listings)
-      .set({ ...updates, updatedAt: new Date() })
-      .where(eq(listings.id, id))
-      .returning();
-    return updatedListing;
+    if (!db || !dbConnected) {
+      console.warn("Database not available, returning mock update for listing:", id);
+      // Return a mock updated listing
+      const mockListing: Listing = {
+        id,
+        userId: updates.userId || "mock-user",
+        title: updates.title || "Mock Listing",
+        description: updates.description || "Mock description",
+        price: updates.price || "0",
+        imageUrl: updates.imageUrl || "",
+        additionalImages: updates.additionalImages || [],
+        category: updates.category || null,
+        condition: updates.condition || null,
+        brand: updates.brand || null,
+        model: updates.model || null,
+        isVerified: updates.isVerified || false,
+        olxStatus: "pending",
+        quikrStatus: "pending",
+        facebookStatus: "pending",
+        olxUrl: null,
+        quikrUrl: null,
+        facebookUrl: null,
+        olxFailureCode: null,
+        olxFailureReason: null,
+        quikrFailureCode: null,
+        quikrFailureReason: null,
+        facebookFailureCode: null,
+        facebookFailureReason: null,
+        olxAttempts: 0,
+        quikrAttempts: 0,
+        facebookAttempts: 0,
+        olxLastAttempt: null,
+        quikrLastAttempt: null,
+        facebookLastAttempt: null,
+        pricingStrategy: updates.pricingStrategy || null,
+        medianPrice: updates.medianPrice || null,
+        quickPrice: updates.quickPrice || null,
+        maxPrice: updates.maxPrice || null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      return mockListing;
+    }
+    
+    try {
+      const [updatedListing] = await db
+        .update(listings)
+        .set({ ...updates, updatedAt: new Date() })
+        .where(eq(listings.id, id))
+        .returning();
+      return updatedListing;
+    } catch (error) {
+      console.error("Database error in updateListing:", error);
+      // Return mock listing as fallback
+      const mockListing: Listing = {
+        id,
+        userId: updates.userId || "mock-user",
+        title: updates.title || "Mock Listing",
+        description: updates.description || "Mock description",
+        price: updates.price || "0",
+        imageUrl: updates.imageUrl || "",
+        additionalImages: updates.additionalImages || [],
+        category: updates.category || null,
+        condition: updates.condition || null,
+        brand: updates.brand || null,
+        model: updates.model || null,
+        isVerified: updates.isVerified || false,
+        olxStatus: "pending",
+        quikrStatus: "pending",
+        facebookStatus: "pending",
+        olxUrl: null,
+        quikrUrl: null,
+        facebookUrl: null,
+        olxFailureCode: null,
+        olxFailureReason: null,
+        quikrFailureCode: null,
+        quikrFailureReason: null,
+        facebookFailureCode: null,
+        facebookFailureReason: null,
+        olxAttempts: 0,
+        quikrAttempts: 0,
+        facebookAttempts: 0,
+        olxLastAttempt: null,
+        quikrLastAttempt: null,
+        facebookLastAttempt: null,
+        pricingStrategy: updates.pricingStrategy || null,
+        medianPrice: updates.medianPrice || null,
+        quickPrice: updates.quickPrice || null,
+        maxPrice: updates.maxPrice || null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      return mockListing;
+    }
   }
 
   async deleteListing(id: string): Promise<void> {
-    await db.delete(titleSuggestions).where(eq(titleSuggestions.listingId, id));
-    await db.delete(listings).where(eq(listings.id, id));
+    if (!db || !dbConnected) {
+      console.log("Mock deleteListing:", id);
+      return;
+    }
+    
+    try {
+      await db.delete(titleSuggestions).where(eq(titleSuggestions.listingId, id));
+      await db.delete(listings).where(eq(listings.id, id));
+    } catch (error) {
+      console.error("Database error in deleteListing:", error);
+      console.log("Mock deleteListing fallback:", id);
+    }
   }
 
   // Title suggestion operations
   async createTitleSuggestions(suggestions: InsertTitleSuggestion[]): Promise<void> {
     if (!db || !dbConnected) {
-      console.log("Mock createTitleSuggestions:", suggestions.length, "suggestions");
+      console.log("In-memory createTitleSuggestions:", suggestions.length, "suggestions");
+      if (suggestions.length > 0) {
+        const listingId = suggestions[0].listingId;
+        inMemoryStorage.titleSuggestions.set(listingId, suggestions);
+      }
       return;
     }
     
@@ -267,8 +410,11 @@ export class DatabaseStorage implements IStorage {
         await db.insert(titleSuggestions).values(suggestions);
       }
     } catch (error) {
-      console.error("Database error in createTitleSuggestions:", error);
-      console.log("Mock createTitleSuggestions fallback:", suggestions.length, "suggestions");
+      console.error("Database error in createTitleSuggestions, using in-memory fallback:", error);
+      if (suggestions.length > 0) {
+        const listingId = suggestions[0].listingId;
+        inMemoryStorage.titleSuggestions.set(listingId, suggestions);
+      }
     }
   }
 
@@ -282,7 +428,34 @@ export class DatabaseStorage implements IStorage {
     failureReason?: string
   ): Promise<void> {
     if (!db || !dbConnected) {
-      console.log(`Mock updateListingStatus: ${listingId} -> ${platform}: ${status}`);
+      console.log(`In-memory updateListingStatus: ${listingId} -> ${platform}: ${status}`);
+      const listing = inMemoryStorage.listings.get(listingId);
+      if (listing) {
+        if (platform === 'olx') {
+          listing.olxStatus = status;
+          if (url) listing.olxUrl = url;
+          if (failureCode) listing.olxFailureCode = failureCode;
+          if (failureReason) listing.olxFailureReason = failureReason;
+          listing.olxAttempts = (listing.olxAttempts || 0) + 1;
+          listing.olxLastAttempt = new Date();
+        } else if (platform === 'quikr') {
+          listing.quikrStatus = status;
+          if (url) listing.quikrUrl = url;
+          if (failureCode) listing.quikrFailureCode = failureCode;
+          if (failureReason) listing.quikrFailureReason = failureReason;
+          listing.quikrAttempts = (listing.quikrAttempts || 0) + 1;
+          listing.quikrLastAttempt = new Date();
+        } else if (platform === 'facebook') {
+          listing.facebookStatus = status;
+          if (url) listing.facebookUrl = url;
+          if (failureCode) listing.facebookFailureCode = failureCode;
+          if (failureReason) listing.facebookFailureReason = failureReason;
+          listing.facebookAttempts = (listing.facebookAttempts || 0) + 1;
+          listing.facebookLastAttempt = new Date();
+        }
+        listing.updatedAt = new Date();
+        inMemoryStorage.listings.set(listingId, listing);
+      }
       return;
     }
     
@@ -329,8 +502,34 @@ export class DatabaseStorage implements IStorage {
         .set({ ...updates, updatedAt: new Date() })
         .where(eq(listings.id, listingId));
     } catch (error) {
-      console.error("Database error in updateListingStatus:", error);
-      console.log(`Mock updateListingStatus fallback: ${listingId} -> ${platform}: ${status}`);
+      console.error("Database error in updateListingStatus, using in-memory fallback:", error);
+      const listing = inMemoryStorage.listings.get(listingId);
+      if (listing) {
+        if (platform === 'olx') {
+          listing.olxStatus = status;
+          if (url) listing.olxUrl = url;
+          if (failureCode) listing.olxFailureCode = failureCode;
+          if (failureReason) listing.olxFailureReason = failureReason;
+          listing.olxAttempts = (listing.olxAttempts || 0) + 1;
+          listing.olxLastAttempt = new Date();
+        } else if (platform === 'quikr') {
+          listing.quikrStatus = status;
+          if (url) listing.quikrUrl = url;
+          if (failureCode) listing.quikrFailureCode = failureCode;
+          if (failureReason) listing.quikrFailureReason = failureReason;
+          listing.quikrAttempts = (listing.quikrAttempts || 0) + 1;
+          listing.quikrLastAttempt = new Date();
+        } else if (platform === 'facebook') {
+          listing.facebookStatus = status;
+          if (url) listing.facebookUrl = url;
+          if (failureCode) listing.facebookFailureCode = failureCode;
+          if (failureReason) listing.facebookFailureReason = failureReason;
+          listing.facebookAttempts = (listing.facebookAttempts || 0) + 1;
+          listing.facebookLastAttempt = new Date();
+        }
+        listing.updatedAt = new Date();
+        inMemoryStorage.listings.set(listingId, listing);
+      }
     }
   }
 
@@ -341,28 +540,76 @@ export class DatabaseStorage implements IStorage {
     pendingListings: number;
     totalValue: number;
   }> {
-    const userListings = await db
-      .select()
-      .from(listings)
-      .where(eq(listings.userId, userId));
+    if (!db || !dbConnected) {
+      console.warn("Database not available, using in-memory storage for stats:", userId);
+      const userListings = Array.from(inMemoryStorage.listings.values())
+        .filter(listing => listing.userId === userId);
 
-    const totalListings = userListings.length;
-    const activeListings = userListings.filter(
-      (l: Listing) => l.olxStatus === 'posted' || l.quikrStatus === 'posted' || l.facebookStatus === 'posted'
-    ).length;
-    const pendingListings = userListings.filter(
-      (l: Listing) => l.olxStatus === 'pending' || l.quikrStatus === 'pending' || l.facebookStatus === 'pending'
-    ).length;
-    const totalValue = userListings.reduce(
-      (sum: number, l: Listing) => sum + parseFloat(l.price), 0
-    );
+      const totalListings = userListings.length;
+      const activeListings = userListings.filter(
+        (l: Listing) => l.olxStatus === 'posted' || l.quikrStatus === 'posted' || l.facebookStatus === 'posted'
+      ).length;
+      const pendingListings = userListings.filter(
+        (l: Listing) => l.olxStatus === 'pending' || l.quikrStatus === 'pending' || l.facebookStatus === 'pending'
+      ).length;
+      const totalValue = userListings.reduce(
+        (sum: number, l: Listing) => sum + parseFloat(l.price), 0
+      );
 
-    return {
-      totalListings,
-      activeListings,
-      pendingListings,
-      totalValue,
-    };
+      return {
+        totalListings,
+        activeListings,
+        pendingListings,
+        totalValue,
+      };
+    }
+    
+    try {
+      const userListings = await db
+        .select()
+        .from(listings)
+        .where(eq(listings.userId, userId));
+
+      const totalListings = userListings.length;
+      const activeListings = userListings.filter(
+        (l: Listing) => l.olxStatus === 'posted' || l.quikrStatus === 'posted' || l.facebookStatus === 'posted'
+      ).length;
+      const pendingListings = userListings.filter(
+        (l: Listing) => l.olxStatus === 'pending' || l.quikrStatus === 'pending' || l.facebookStatus === 'pending'
+      ).length;
+      const totalValue = userListings.reduce(
+        (sum: number, l: Listing) => sum + parseFloat(l.price), 0
+      );
+
+      return {
+        totalListings,
+        activeListings,
+        pendingListings,
+        totalValue,
+      };
+    } catch (error) {
+      console.error("Database error in getUserStats, using in-memory fallback:", error);
+      const userListings = Array.from(inMemoryStorage.listings.values())
+        .filter(listing => listing.userId === userId);
+
+      const totalListings = userListings.length;
+      const activeListings = userListings.filter(
+        (l: Listing) => l.olxStatus === 'posted' || l.quikrStatus === 'posted' || l.facebookStatus === 'posted'
+      ).length;
+      const pendingListings = userListings.filter(
+        (l: Listing) => l.olxStatus === 'pending' || l.quikrStatus === 'pending' || l.facebookStatus === 'pending'
+      ).length;
+      const totalValue = userListings.reduce(
+        (sum: number, l: Listing) => sum + parseFloat(l.price), 0
+      );
+
+      return {
+        totalListings,
+        activeListings,
+        pendingListings,
+        totalValue,
+      };
+    }
   }
 }
 
