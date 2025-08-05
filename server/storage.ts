@@ -255,8 +255,14 @@ export class DatabaseStorage implements IStorage {
 
   async getListing(id: string): Promise<ListingWithSuggestions | undefined> {
     if (!db || !dbConnected) {
-      console.warn("Database not available, returning undefined for listing:", id);
-      return undefined;
+      console.warn("Database not available, checking in-memory storage for listing:", id);
+      const listing = inMemoryStorage.listings.get(id);
+      if (!listing) return undefined;
+      
+      return {
+        ...listing,
+        titleSuggestions: inMemoryStorage.titleSuggestions.get(id) || [],
+      };
     }
     
     try {
@@ -277,8 +283,14 @@ export class DatabaseStorage implements IStorage {
         titleSuggestions: suggestions,
       };
     } catch (error) {
-      console.error("Database error in getListing:", error);
-      return undefined;
+      console.error("Database error in getListing, checking in-memory storage:", error);
+      const listing = inMemoryStorage.listings.get(id);
+      if (!listing) return undefined;
+      
+      return {
+        ...listing,
+        titleSuggestions: inMemoryStorage.titleSuggestions.get(id) || [],
+      };
     }
   }
 
@@ -381,7 +393,9 @@ export class DatabaseStorage implements IStorage {
 
   async deleteListing(id: string): Promise<void> {
     if (!db || !dbConnected) {
-      console.log("Mock deleteListing:", id);
+      console.log("In-memory deleteListing:", id);
+      inMemoryStorage.listings.delete(id);
+      inMemoryStorage.titleSuggestions.delete(id);
       return;
     }
     
@@ -389,8 +403,9 @@ export class DatabaseStorage implements IStorage {
       await db.delete(titleSuggestions).where(eq(titleSuggestions.listingId, id));
       await db.delete(listings).where(eq(listings.id, id));
     } catch (error) {
-      console.error("Database error in deleteListing:", error);
-      console.log("Mock deleteListing fallback:", id);
+      console.error("Database error in deleteListing, using in-memory fallback:", error);
+      inMemoryStorage.listings.delete(id);
+      inMemoryStorage.titleSuggestions.delete(id);
     }
   }
 
