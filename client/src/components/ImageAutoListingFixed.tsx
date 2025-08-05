@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { CloudUpload, Sparkles, Loader2, RotateCcw, Smartphone, Car, Laptop, Zap, Scissors } from "lucide-react";
+import { CloudUpload, Sparkles, Loader2, RotateCcw, Smartphone, Car, Laptop, Zap, Scissors, Bolt } from "lucide-react";
 import { ListingGeneration } from "./ListingGeneration";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -50,6 +50,7 @@ export default function ImageAutoListingFixed() {
   const [enhanceUpscale, setEnhanceUpscale] = useState(true);
   const [enhanceBackground, setEnhanceBackground] = useState(false);
   const [isEnhancing, setIsEnhancing] = useState(false);
+  const [fastMode, setFastMode] = useState(false);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -140,7 +141,10 @@ export default function ImageAutoListingFixed() {
       mileage: details.mileage
     };
     
-    const pricingResponse = await apiRequest('POST', '/api/smart-pricing', pricingData);
+    const pricingEndpoint = fastMode ? '/api/fast-pricing' : '/api/smart-pricing';
+    const pricingPayload = fastMode ? { ...pricingData, fastMode: true } : pricingData;
+    
+    const pricingResponse = await apiRequest('POST', pricingEndpoint, pricingPayload);
     const pricingResult = await pricingResponse.json();
     
     return {
@@ -438,6 +442,23 @@ export default function ImageAutoListingFixed() {
               ))}
             </div>
 
+            {/* Fast Mode Toggle */}
+            <div className="mt-4 p-4 bg-gradient-to-r from-green-50 to-blue-50 rounded-lg border border-green-200">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <Bolt className="w-4 h-4 text-green-600" />
+                  <div>
+                    <Label className="text-sm font-medium text-slate-700">Fast Mode</Label>
+                    <p className="text-xs text-slate-500">Skip marketplace scraping for faster results (10-15s instead of 30-60s)</p>
+                  </div>
+                </div>
+                <Switch
+                  checked={fastMode}
+                  onCheckedChange={setFastMode}
+                />
+              </div>
+            </div>
+
             {/* Enhancement Options */}
             <div className="mt-4 p-4 bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg border border-blue-200">
               <div className="flex items-center justify-between mb-3">
@@ -461,7 +482,6 @@ export default function ImageAutoListingFixed() {
                     <Switch
                       checked={enhanceUpscale}
                       onCheckedChange={setEnhanceUpscale}
-                      size="sm"
                     />
                   </div>
                   
@@ -473,7 +493,6 @@ export default function ImageAutoListingFixed() {
                     <Switch
                       checked={enhanceBackground}
                       onCheckedChange={setEnhanceBackground}
-                      size="sm"
                     />
                   </div>
                   
@@ -498,12 +517,12 @@ export default function ImageAutoListingFixed() {
               ) : generateListingMutation.isPending ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Generating Smart Listing...
+                  {fastMode ? 'Fast Generating...' : 'Generating Smart Listing...'}
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-4 h-4 mr-2" />
-                  Generate Smart Listing
+                  {fastMode ? <Bolt className="w-4 h-4 mr-2" /> : <Sparkles className="w-4 h-4 mr-2" />}
+                  {fastMode ? 'Generate Fast Listing' : 'Generate Smart Listing'}
                 </>
               )}
             </Button>

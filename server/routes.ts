@@ -382,12 +382,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Fast pricing endpoint - AI research only (no marketplace scraping)
+  app.post('/api/fast-pricing', isAuthenticated, async (req: any, res) => {
+    try {
+      const { advancedPricingService } = await import('./services/advancedPricing');
+      
+      const { image_url, category, model_hint, condition, location, productName, brand, model } = req.body;
+      
+      // Create search query
+      const searchQuery = [brand, model, productName, model_hint]
+        .filter(Boolean)
+        .join(' ')
+        .trim() || 'product';
+      
+      console.log(`⚡ Fast pricing (AI-only) for: "${searchQuery}"`);
+      
+      // Skip marketplace scraping, use AI research directly
+      const result = await advancedPricingService.generateAdvancedPricing({
+        image_url,
+        category: category || 'general',
+        model_hint: searchQuery,
+        condition: condition || 'good',
+        location: location || 'Mumbai',
+        comps: [] // Empty comparables - force AI research
+      });
+
+      res.json({
+        ...result,
+        // Format for UI compatibility
+        quickPrice: result.pricing.quickPrice,
+        medianPrice: result.pricing.balancedPrice,
+        maxPrice: result.pricing.maxPrice,
+        confidence: result.pricing.confidence,
+        confidenceScore: result.modelConfidence,
+        compCount: 0,
+        spread: 0,
+        fastMode: true
+      });
+    } catch (error) {
+      console.error("Fast pricing error:", error);
+      res.status(500).json({ 
+        message: error instanceof Error ? error.message : "Failed to calculate fast pricing" 
+      });
+    }
+  });
+
   // Smart pricing endpoint - combines marketplace scraping with AI analysis
   app.post('/api/smart-pricing', isAuthenticated, async (req: any, res) => {
     try {
       const { advancedPricingService } = await import('./services/advancedPricing');
       
-      const { image_url, category, model_hint, condition, location, productName, brand, model } = req.body;
+      const { image_url, category, model_hint, condition, location, productName, brand, model, fastMode = false } = req.body;
       
       // Create search query for marketplace scraping
       const searchQuery = [brand, model, productName, model_hint]
@@ -395,10 +440,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .join(' ')
         .trim() || 'product';
       
-      console.log(`🔍 Smart pricing for: "${searchQuery}"`);
+      console.log(`${fastMode ? '⚡ Fast mode' : '🔍 Smart pricing'} for: "${searchQuery}"`);
       
-      // Fetch real marketplace comparables
-      const comps = await advancedPricingService.fetchComparables(
+      // Skip scraping if fast mode is enabled
+      const comps = fastMode ? [] : await advancedPricingService.fetchComparables(
         searchQuery,
         category || 'general',
         location || 'mumbai'

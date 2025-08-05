@@ -347,37 +347,53 @@ Return JSON only:
     };
   }
 
-  // Real marketplace scraping for comparables
+  // Real marketplace scraping for comparables with smart fast-track optimization
   async fetchComparables(productQuery: string, category: string, location: string): Promise<Comparable[]> {
     try {
       console.log(`Fetching real comparables for: ${productQuery}`);
       
-      // Import the marketplace scraper
-      const { marketplaceScraper } = await import('./marketplaceScraper');
-      
-      // Scrape all marketplaces
-      const scrapedListings = await marketplaceScraper.scrapeAllMarketplaces(productQuery, location);
-      
-      // Convert scraped listings to Comparable format
-      const comparables: Comparable[] = scrapedListings.map(listing => ({
-        price: listing.price,
-        age_days: listing.age_days,
-        condition: listing.condition,
-        region: listing.region,
-        posted_at: listing.posted_at,
-        is_sold: listing.is_sold
-      }));
-
-      console.log(`Found ${comparables.length} real marketplace comparables`);
-      
-      // If we have good data, return it
-      if (comparables.length >= 3) {
-        return comparables;
+      // Fast-track: Skip scraping for empty/invalid queries to save time
+      if (!productQuery || productQuery.trim().length < 3 || productQuery.includes('undefined') || productQuery === 'product') {
+        console.log('⚡ Fast-track: Skipping scraping for empty/generic query, using AI research instead');
+        return [];
       }
       
-      // Return empty array if insufficient real data - let AI handle pricing without comparables
-      console.log('Insufficient real data, proceeding without marketplace comparables');
-      return [];
+      // Set aggressive timeout for scraping process (reduced to 10 seconds)
+      const SCRAPING_TIMEOUT = 10000; // 10 seconds max
+      
+      const scrapingPromise = this.performScrapingWithTimeout(productQuery, location);
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error('Scraping timeout - proceeding with AI research')), SCRAPING_TIMEOUT);
+      });
+      
+      try {
+        // Race between scraping and timeout
+        const scrapedListings = await Promise.race([scrapingPromise, timeoutPromise]);
+        
+        // Convert scraped listings to Comparable format
+        const comparables: Comparable[] = scrapedListings.map(listing => ({
+          price: listing.price,
+          age_days: listing.age_days,
+          condition: listing.condition,
+          region: listing.region,
+          posted_at: listing.posted_at,
+          is_sold: listing.is_sold
+        }));
+
+        console.log(`Found ${comparables.length} real marketplace comparables`);
+        
+        // If we have good data, return it
+        if (comparables.length >= 3) {
+          return comparables;
+        }
+        
+        // Return empty array if insufficient real data - let AI handle pricing without comparables
+        console.log('Insufficient real data, proceeding without marketplace comparables');
+        return [];
+      } catch (timeoutError) {
+        console.log('⚡ Scraping timed out, proceeding with AI research for faster response');
+        return [];
+      }
       
     } catch (error) {
       console.error('Error fetching comparables:', error);
@@ -385,6 +401,14 @@ Return JSON only:
       // Return empty array on error - let AI research and price without marketplace data
       return [];
     }
+  }
+
+  private async performScrapingWithTimeout(productQuery: string, location: string): Promise<any[]> {
+    // Import the marketplace scraper
+    const { marketplaceScraper } = await import('./marketplaceScraper');
+    
+    // Scrape all marketplaces with optimized settings
+    return await marketplaceScraper.scrapeAllMarketplaces(productQuery, location);
   }
 }
 

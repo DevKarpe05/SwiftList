@@ -48,27 +48,27 @@ export class MarketplaceScraper {
     return new Promise(resolve => setTimeout(resolve, ms));
   }
 
-  private async robustHttpRequest(url: string, maxRetries: number = 3): Promise<string> {
+  private async robustHttpRequest(url: string, maxRetries: number = 2): Promise<string> {
     let lastError;
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {
         console.log(`HTTP request attempt ${attempt}/${maxRetries}: ${url}`);
         
-        // Progressive delay between retries
+        // Reduced delay between retries
         if (attempt > 1) {
-          await this.delay(1000 * attempt + Math.random() * 2000);
+          await this.delay(2000); // Fixed 2s delay instead of progressive
         }
 
         const response = await axios.get(url, {
           headers: this.getRandomHeaders(),
-          timeout: 20000,
-          maxRedirects: 5,
+          timeout: 8000, // Reduced from 20s to 8s
+          maxRedirects: 3, // Reduced from 5 to 3
           validateStatus: (status) => status < 500,
           decompress: true,
           httpAgent: false,
           httpsAgent: false,
-          maxContentLength: 50 * 1024 * 1024, // 50MB limit
+          maxContentLength: 10 * 1024 * 1024, // Reduced from 50MB to 10MB
         });
 
         if (response.status >= 400) {
