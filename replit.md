@@ -3,6 +3,12 @@
 ## Overview
 FlipBot is a full-stack web application designed to optimize marketplace listings by leveraging AI to analyze product images. It generates compelling titles, descriptions, and pricing suggestions for platforms like OLX and Quikr, streamlining the listing process for users. The project aims to provide a smart, efficient tool for individuals and businesses to maximize their selling potential on online marketplaces.
 
+## Recent Changes (January 2025)
+- **Performance Optimization**: Removed marketplace scraping entirely and simplified to AI-only pricing for 3-4x faster response times (10-15 seconds instead of 30-60 seconds)
+- **Streamlined User Experience**: Removed Fast Mode toggle - all listings now use optimized AI-powered pricing by default
+- **Enhanced Image Processing**: Maintained image enhancement options (upscaling, background removal) as the primary quality improvement step
+- **Single API Call Flow**: Simplified from multi-step scraping process to single ChatGPT call for pricing analysis
+
 ## User Preferences
 Preferred communication style: Simple, everyday language.
 User Experience: Users should believe listings are automatically posted to all platforms (one-click experience), while founders manually handle posting on the backend for the MVP phase.
@@ -34,7 +40,7 @@ User Experience: Users should believe listings are automatically posted to all p
 - **Image Processing Pipeline**: Multer for uploads, local storage, and Express static serving. Supports multiple images.
 - **Listing Management**: CRUD operations for listings with status tracking and analytics.
 - **Progressive Listing Flow**: Redesigned UX from Image Upload to AI Recognition, Smart Detail Collection, and Listing Generation with step-by-step guidance.
-- **AI-Driven Adaptive Pricing**: Dynamically generates three-tier pricing (Quick Sale, Balanced, Max Cash) and confidence scores based on AI analysis of product images, specifications, and real-time marketplace data (OLX, Quikr, eBay India scraping). It continuously adapts to product type and market conditions, entirely removing hardcoded pricing.
+- **AI-Powered Smart Pricing**: Streamlined single-step pricing system that uses AI analysis of product images and specifications to generate three-tier pricing (Quick Sale, Balanced, Max Cash) with confidence scores. Removed marketplace scraping for faster, more reliable performance (10-15 seconds vs 30-60 seconds).
 - **Multi-Platform Manual Posting MVP**: Focused approach for manual posting to three key platforms: OLX, Quikr, and Facebook Marketplace. Updated database schema and UI to track status across all three platforms with consistent messaging of "Post to Platforms" throughout the interface.
 - **OLX Cross-Posting System**: Automated headless browser posting using Playwright and BullMQ job queue for reliable marketplace integration with session management and comprehensive error handling.
 

@@ -427,27 +427,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Smart pricing endpoint - combines marketplace scraping with AI analysis
+  // Smart pricing endpoint - AI-powered pricing without marketplace scraping
   app.post('/api/smart-pricing', isAuthenticated, async (req: any, res) => {
     try {
       const { advancedPricingService } = await import('./services/advancedPricing');
       
-      const { image_url, category, model_hint, condition, location, productName, brand, model, fastMode = false } = req.body;
+      const { image_url, category, model_hint, condition, location, productName, brand, model } = req.body;
       
-      // Create search query for marketplace scraping
+      // Create search query for AI analysis
       const searchQuery = [brand, model, productName, model_hint]
         .filter(Boolean)
         .join(' ')
         .trim() || 'product';
       
-      console.log(`${fastMode ? '⚡ Fast mode' : '🔍 Smart pricing'} for: "${searchQuery}"`);
+      console.log(`⚡ AI-powered smart pricing for: "${searchQuery}"`);
       
-      // Skip scraping if fast mode is enabled
-      const comps = fastMode ? [] : await advancedPricingService.fetchComparables(
-        searchQuery,
-        category || 'general',
-        location || 'mumbai'
-      );
+      // Skip marketplace scraping entirely - use AI research only
+      const comps: any[] = [];
 
       // If we have an image, use the advanced pricing with image analysis
       if (image_url) {
