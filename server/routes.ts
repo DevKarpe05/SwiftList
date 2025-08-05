@@ -1126,7 +1126,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Combined enhancement endpoint (upscale + remove background)
+  // Combined enhancement endpoint (upscale + remove background) - PARALLEL PROCESSING
   app.post('/api/enhance/combo', upload.single('image'), async (req: any, res) => {
     try {
       if (!req.file) {
@@ -1136,71 +1136,126 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { targetWidth, targetHeight, removeBackground = false } = req.body;
       
       const clipdropService = new ClipDropService();
-      let imagePath = req.file.path;
-      let processedBuffer: Buffer;
+      const imagePath = req.file.path;
+      const shouldRemoveBackground = removeBackground === 'true' || removeBackground === true;
+      const shouldUpscale = targetWidth && targetHeight;
       let enhancements: string[] = [];
 
       console.log('✨ Starting combined image enhancement...');
 
-      // Step 1: Remove background if requested
-      if (removeBackground === 'true' || removeBackground === true) {
-        console.log('🎨 Step 1: Removing background...');
-        processedBuffer = await clipdropService.removeBackground(imagePath);
+      // Run both operations in parallel if both are requested
+      if (shouldRemoveBackground && shouldUpscale) {
+        console.log('🚀 Running background removal and upscaling in parallel...');
         
-        // Save intermediate result
-        const tempFilename = await clipdropService.saveEnhancedImage(
+        const [backgroundRemovedBuffer, upscaledBuffer] = await Promise.all([
+          clipdropService.removeBackground(imagePath),
+          clipdropService.upscaleImage(imagePath, {
+            targetWidth: parseInt(targetWidth),
+            targetHeight: parseInt(targetHeight)
+          })
+        ]);
+
+        console.log('✅ Both operations completed. Now removing background from upscaled image...');
+        
+        // Save upscaled image temporarily to remove its background
+        const tempUpscaledFilename = await clipdropService.saveEnhancedImage(
+          upscaledBuffer, 
+          req.file.originalname, 
+          'temp-upscaled'
+        );
+        const tempUpscaledPath = path.join(process.cwd(), 'uploads', tempUpscaledFilename);
+        
+        // Remove background from the upscaled image
+        const finalBuffer = await clipdropService.removeBackground(tempUpscaledPath);
+        
+        // Clean up temporary files
+        fs.unlinkSync(tempUpscaledPath);
+        fs.unlinkSync(imagePath);
+        
+        enhancements = ['background-removed', 'upscaled'];
+        
+        // Save the final enhanced image
+        const enhancementLabel = enhancements.join('-');
+        const enhancedFilename = await clipdropService.saveEnhancedImage(
+          finalBuffer, 
+          req.file.originalname, 
+          enhancementLabel
+        );
+
+        const enhancedUrl = `${req.protocol}://${req.get('host')}/uploads/${enhancedFilename}`;
+
+        res.json({
+          success: true,
+          message: `Image enhanced successfully (${enhancements.join(' + ')}) - processed in parallel`,
+          originalImage: `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`,
+          enhancedImage: enhancedUrl,
+          enhancedFilename,
+          enhancements,
+          dimensions: { width: parseInt(targetWidth), height: parseInt(targetHeight) },
+          processingMethod: 'parallel'
+        });
+
+      } else if (shouldRemoveBackground) {
+        // Only background removal
+        console.log('🎨 Removing background...');
+        const processedBuffer = await clipdropService.removeBackground(imagePath);
+        enhancements.push('background-removed');
+        
+        fs.unlinkSync(imagePath);
+        
+        const enhancedFilename = await clipdropService.saveEnhancedImage(
           processedBuffer, 
           req.file.originalname, 
-          'temp-no-bg'
+          'background-removed'
         );
-        
-        // Clean up original and use processed image for next step
-        fs.unlinkSync(imagePath);
-        imagePath = path.join(process.cwd(), 'uploads', tempFilename);
-        enhancements.push('background-removed');
-      }
 
-      // Step 2: Upscale if dimensions provided
-      if (targetWidth && targetHeight) {
-        console.log(`🔍 Step 2: Upscaling to ${targetWidth}x${targetHeight}...`);
-        processedBuffer = await clipdropService.upscaleImage(imagePath, {
+        const enhancedUrl = `${req.protocol}://${req.get('host')}/uploads/${enhancedFilename}`;
+
+        res.json({
+          success: true,
+          message: 'Background removed successfully',
+          originalImage: `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`,
+          enhancedImage: enhancedUrl,
+          enhancedFilename,
+          enhancements,
+          processingMethod: 'single'
+        });
+
+      } else if (shouldUpscale) {
+        // Only upscaling
+        console.log(`🔍 Upscaling to ${targetWidth}x${targetHeight}...`);
+        const processedBuffer = await clipdropService.upscaleImage(imagePath, {
           targetWidth: parseInt(targetWidth),
           targetHeight: parseInt(targetHeight)
         });
         enhancements.push('upscaled');
         
-        // Clean up intermediate file
         fs.unlinkSync(imagePath);
-      } else if (removeBackground) {
-        // If only background removal was done, use that buffer
-        processedBuffer = processedBuffer!;
+        
+        const enhancedFilename = await clipdropService.saveEnhancedImage(
+          processedBuffer, 
+          req.file.originalname, 
+          'upscaled'
+        );
+
+        const enhancedUrl = `${req.protocol}://${req.get('host')}/uploads/${enhancedFilename}`;
+
+        res.json({
+          success: true,
+          message: 'Image upscaled successfully',
+          originalImage: `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`,
+          enhancedImage: enhancedUrl,
+          enhancedFilename,
+          enhancements,
+          dimensions: { width: parseInt(targetWidth), height: parseInt(targetHeight) },
+          processingMethod: 'single'
+        });
+
       } else {
         return res.status(400).json({ 
           message: "Either provide target dimensions for upscaling or set removeBackground to true" 
         });
       }
-
-      // Save the final enhanced image
-      const enhancementLabel = enhancements.join('-');
-      const enhancedFilename = await clipdropService.saveEnhancedImage(
-        processedBuffer, 
-        req.file.originalname, 
-        enhancementLabel
-      );
-
-      const enhancedUrl = `${req.protocol}://${req.get('host')}/uploads/${enhancedFilename}`;
-
-      res.json({
-        success: true,
-        message: `Image enhanced successfully (${enhancements.join(' + ')})`,
-        originalImage: `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`,
-        enhancedImage: enhancedUrl,
-        enhancedFilename,
-        enhancements,
-        ...(targetWidth && targetHeight && { 
-          dimensions: { width: parseInt(targetWidth), height: parseInt(targetHeight) } 
-        })
-      });
 
     } catch (error) {
       console.error('Combined enhancement error:', error);
