@@ -45,12 +45,76 @@ export function OlxSetupGuide() {
     },
   });
 
-  const copyEnvVariable = () => {
-    navigator.clipboard.writeText('ENABLE_REAL_OLX_POSTING=true');
-    toast({
-      title: "Copied!",
-      description: "Environment variable copied to clipboard",
-    });
+  const copyEnvVariable = async () => {
+    const text = 'ENABLE_REAL_OLX_POSTING=true';
+    try {
+      // Check if clipboard API is available
+      if (!navigator.clipboard) {
+        // Fallback for older browsers or insecure contexts
+        const textArea = document.createElement('textarea');
+        textArea.value = text;
+        textArea.style.position = 'fixed';
+        textArea.style.left = '-999999px';
+        textArea.style.top = '-999999px';
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        
+        try {
+          document.execCommand('copy');
+          toast({
+            title: "Copied!",
+            description: "Environment variable copied to clipboard",
+          });
+        } catch (err) {
+          console.error('Fallback copy failed:', err);
+          toast({
+            title: "Copy Failed",
+            description: "Unable to copy to clipboard. Please copy manually.",
+            variant: "destructive",
+          });
+        } finally {
+          document.body.removeChild(textArea);
+        }
+        return;
+      }
+
+      // Use modern clipboard API
+      await navigator.clipboard.writeText(text);
+      toast({
+        title: "Copied!",
+        description: "Environment variable copied to clipboard",
+      });
+    } catch (err) {
+      console.error('Clipboard copy failed:', err);
+      
+      // Fallback method for when clipboard.writeText fails
+      const textArea = document.createElement('textarea');
+      textArea.value = text;
+      textArea.style.position = 'fixed';
+      textArea.style.left = '-999999px';
+      textArea.style.top = '-999999px';
+      document.body.appendChild(textArea);
+      textArea.focus();
+      textArea.select();
+      
+      try {
+        document.execCommand('copy');
+        toast({
+          title: "Copied!",
+          description: "Environment variable copied to clipboard",
+        });
+      } catch (fallbackErr) {
+        console.error('All copy methods failed:', fallbackErr);
+        toast({
+          title: "Copy Failed",
+          description: "Unable to copy to clipboard. Please copy manually.",
+          variant: "destructive",
+        });
+      } finally {
+        document.body.removeChild(textArea);
+      }
+    }
   };
 
   return (
