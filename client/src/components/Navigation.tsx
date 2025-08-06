@@ -28,13 +28,6 @@ export default function Navigation() {
                 Upload
               </a>
               <a 
-                href="/new-flow" 
-                className="text-slate-700 hover:text-purple-600 transition-colors font-medium flex items-center gap-1"
-              >
-                <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full">NEW</span>
-                Progressive Flow
-              </a>
-              <a 
                 href="/enhance" 
                 className="text-slate-700 hover:text-purple-600 transition-colors font-medium flex items-center gap-1"
               >

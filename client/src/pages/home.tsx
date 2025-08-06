@@ -6,12 +6,6 @@ import ImageAutoListingFixed from "@/components/ImageAutoListingFixed";
 import ListingsDashboard from "@/components/ListingsDashboard";
 import StatsOverview from "@/components/StatsOverview";
 
-import { OlxSessionManager } from "@/components/OlxSessionManager";
-import { TestingDashboard } from "@/components/TestingDashboard";
-import { OlxPostingToggle } from "@/components/OlxPostingToggle";
-import { OlxSetupGuide } from "@/components/OlxSetupGuide";
-import { isUnauthorizedError } from "@/lib/authUtils";
-
 export default function Home() {
   const { toast } = useToast();
   const { isAuthenticated, isLoading } = useAuth();
@@ -71,18 +65,7 @@ export default function Home() {
         {/* Stats Overview */}
         <StatsOverview />
         
-        {/* Platform Setup & Session Management - Collapsed for cleaner UI */}
-        <details className="mb-8">
-          <summary className="cursor-pointer font-medium text-slate-700 hover:text-slate-900 mb-4">
-            🔧 Platform Setup & Testing (Click to expand)
-          </summary>
-          <div className="space-y-8 pl-4">
-            <OlxPostingToggle />
-            <OlxSetupGuide />
-            <OlxSessionManager />
-            <TestingDashboard />
-          </div>
-        </details>
+
 
         {/* Dashboard Section */}
         <section id="dashboard-section" className="mb-12">
