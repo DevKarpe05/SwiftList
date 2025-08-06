@@ -714,21 +714,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
           console.log(`🔴 REAL OLX POSTING initiated for listing ${listing.id}`);
         } catch (error: any) {
           console.error("Failed to start real OLX posting:", error);
-          // Fallback to simulation
-          setTimeout(async () => {
-            await storage.updateListingStatus(listing.id, 'olx', 'posted', `https://olx.in/mock/${listing.id}`);
-          }, 2000);
+          // Fallback to pending state for admin review
+          console.log("Real OLX posting failed, listing remains pending for admin review");
         }
       } else {
-        // Safe mode: simulation only
+        // Safe mode: simulation only - keep status as pending for admin review
         console.log(`🟡 SIMULATION MODE: Not posting to real OLX (Enable: ${enableRealPosting}, Session: ${hasOlxSession})`);
-        setTimeout(async () => {
-          try {
-            await storage.updateListingStatus(listing.id, 'olx', 'posted', `https://olx.in/mock/${listing.id}`);
-          } catch (error: any) {
-            console.error("Mock posting error:", error);
-          }
-        }, 2000);
+        // No automatic status update - listing stays in pending state for admin management
       }
 
       res.json(listing);

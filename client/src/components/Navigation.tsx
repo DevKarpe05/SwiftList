@@ -52,17 +52,6 @@ export default function Navigation({ activeTab, setActiveTab }: NavigationProps)
               </Button>
               <Button
                 variant="ghost"
-                onClick={() => handleTabClick('enhance')}
-                className={`text-slate-700 hover:text-purple-600 transition-colors font-medium flex items-center gap-1 ${
-                  activeTab === 'enhance' ? 'text-purple-600' : ''
-                }`}
-                data-testid="nav-enhance"
-              >
-                <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">AI</span>
-                Enhance Images
-              </Button>
-              <Button
-                variant="ghost"
                 onClick={() => handleTabClick('messages')}
                 className={`text-slate-700 hover:text-purple-600 transition-colors font-medium flex items-center gap-2 ${
                   activeTab === 'messages' ? 'text-purple-600' : ''
@@ -85,17 +74,7 @@ export default function Navigation({ activeTab, setActiveTab }: NavigationProps)
                 }`}
                 data-testid="nav-manage"
               >
-                Manage
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => handleTabClick('analytics')}
-                className={`text-slate-700 hover:text-purple-600 transition-colors font-medium ${
-                  activeTab === 'analytics' ? 'text-purple-600' : ''
-                }`}
-                data-testid="nav-analytics"
-              >
-                Analytics
+                Dashboard
               </Button>
             </div>
           </div>

@@ -55,18 +55,10 @@ export default function Home() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Main Tab Navigation */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-5 mb-8">
+          <TabsList className="grid w-full grid-cols-3 mb-8">
             <TabsTrigger value="create" data-testid="tab-create" className="flex items-center gap-2">
               <Upload className="w-4 h-4" />
               <span className="hidden sm:inline">Create Listings</span>
-            </TabsTrigger>
-            <TabsTrigger value="enhance" data-testid="tab-enhance" className="flex items-center gap-2">
-              <Zap className="w-4 h-4" />
-              <span className="hidden sm:inline">Enhance Images</span>
-            </TabsTrigger>
-            <TabsTrigger value="analytics" data-testid="tab-analytics" className="flex items-center gap-2">
-              <BarChart3 className="w-4 h-4" />
-              <span className="hidden sm:inline">Analytics</span>
             </TabsTrigger>
             <TabsTrigger value="messages" data-testid="tab-messages" className="flex items-center gap-2">
               <MessageCircle className="w-4 h-4" />
@@ -74,7 +66,7 @@ export default function Home() {
             </TabsTrigger>
             <TabsTrigger value="manage" data-testid="tab-manage" className="flex items-center gap-2">
               <Settings className="w-4 h-4" />
-              <span className="hidden sm:inline">Manage</span>
+              <span className="hidden sm:inline">Dashboard</span>
             </TabsTrigger>
           </TabsList>
 
@@ -95,25 +87,7 @@ export default function Home() {
             </section>
           </TabsContent>
 
-          {/* Enhance Images Tab */}
-          <TabsContent value="enhance">
-            <ImageEnhancer />
-          </TabsContent>
 
-          {/* Analytics Tab */}
-          <TabsContent value="analytics" className="space-y-8">
-            <div className="text-center mb-8">
-              <h1 className="text-3xl font-bold text-slate-900 mb-4">
-                Analytics & Performance
-              </h1>
-              <p className="text-lg text-slate-600 max-w-2xl mx-auto">
-                Track your listing performance and marketplace success
-              </p>
-            </div>
-            
-            {/* Stats Overview */}
-            <StatsOverview />
-          </TabsContent>
 
           {/* Messages Tab */}
           <TabsContent value="messages">
@@ -124,7 +98,7 @@ export default function Home() {
           <TabsContent value="manage" className="space-y-8">
             <div className="text-center mb-8">
               <h1 className="text-3xl font-bold text-slate-900 mb-4">
-                Manage Your Listings
+                Dashboard
               </h1>
               <p className="text-lg text-slate-600 max-w-2xl mx-auto">
                 View, edit, and manage all your marketplace listings
@@ -153,26 +127,6 @@ export default function Home() {
             <span className="text-xs font-medium">Create</span>
           </Button>
           <Button
-            variant={activeTab === 'enhance' ? 'default' : 'ghost'}
-            size="sm"
-            className="flex flex-col items-center space-y-1 h-auto py-2 px-3"
-            onClick={() => setActiveTab('enhance')}
-            data-testid="mobile-nav-enhance"
-          >
-            <Zap className="w-4 h-4" />
-            <span className="text-xs font-medium">Enhance</span>
-          </Button>
-          <Button
-            variant={activeTab === 'analytics' ? 'default' : 'ghost'}
-            size="sm"
-            className="flex flex-col items-center space-y-1 h-auto py-2 px-3"
-            onClick={() => setActiveTab('analytics')}
-            data-testid="mobile-nav-analytics"
-          >
-            <BarChart3 className="w-4 h-4" />
-            <span className="text-xs font-medium">Stats</span>
-          </Button>
-          <Button
             variant={activeTab === 'messages' ? 'default' : 'ghost'}
             size="sm"
             className="flex flex-col items-center space-y-1 h-auto py-2 px-3"
@@ -190,7 +144,7 @@ export default function Home() {
             data-testid="mobile-nav-manage"
           >
             <Settings className="w-4 h-4" />
-            <span className="text-xs font-medium">Manage</span>
+            <span className="text-xs font-medium">Dashboard</span>
           </Button>
         </div>
       </nav>
