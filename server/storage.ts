@@ -1226,22 +1226,37 @@ export class DatabaseStorage implements IStorage {
     
     try {
       const userSales = await db
-        .select()
+        .select({
+          sale: sales,
+          listing: listings,
+          user: users,
+        })
         .from(sales)
         .innerJoin(listings, eq(sales.listingId, listings.id))
         .innerJoin(users, eq(sales.userId, users.id))
-        .leftJoin(users, eq(sales.markedSoldByAdminId, users.id))
-        .leftJoin(users, eq(sales.paidByAdminId, users.id))
         .where(eq(sales.userId, userId))
         .orderBy(desc(sales.createdAt));
       
-      return userSales.map(row => ({
-        ...row.sales,
-        listing: row.listings,
-        user: row.users,
-        markedSoldByAdmin: row.users, // This needs proper alias handling
-        paidByAdmin: row.users,
-      }));
+      const salesWithDetails: SaleWithDetails[] = [];
+      
+      for (const row of userSales) {
+        // Get admin details separately
+        const [markedByAdmin] = await db.select().from(users).where(eq(users.id, row.sale.markedSoldByAdminId));
+        let paidByAdmin = undefined;
+        if (row.sale.paidByAdminId) {
+          [paidByAdmin] = await db.select().from(users).where(eq(users.id, row.sale.paidByAdminId));
+        }
+        
+        salesWithDetails.push({
+          ...row.sale,
+          listing: row.listing,
+          user: row.user,
+          markedSoldByAdmin: markedByAdmin,
+          paidByAdmin,
+        });
+      }
+      
+      return salesWithDetails;
     } catch (error) {
       console.error("Database error in getSalesByUserId:", error);
       return [];
@@ -1256,7 +1271,11 @@ export class DatabaseStorage implements IStorage {
     
     try {
       const allSales = await db
-        .select()
+        .select({
+          sale: sales,
+          listing: listings,
+          user: users,
+        })
         .from(sales)
         .innerJoin(listings, eq(sales.listingId, listings.id))
         .innerJoin(users, eq(sales.userId, users.id))
@@ -1264,18 +1283,18 @@ export class DatabaseStorage implements IStorage {
       
       const salesWithDetails: SaleWithDetails[] = [];
       
-      for (const saleRow of allSales) {
+      for (const row of allSales) {
         // Get admin details separately to avoid join conflicts
-        const [markedByAdmin] = await db.select().from(users).where(eq(users.id, saleRow.sales.markedSoldByAdminId));
+        const [markedByAdmin] = await db.select().from(users).where(eq(users.id, row.sale.markedSoldByAdminId));
         let paidByAdmin = undefined;
-        if (saleRow.sales.paidByAdminId) {
-          [paidByAdmin] = await db.select().from(users).where(eq(users.id, saleRow.sales.paidByAdminId));
+        if (row.sale.paidByAdminId) {
+          [paidByAdmin] = await db.select().from(users).where(eq(users.id, row.sale.paidByAdminId));
         }
         
         salesWithDetails.push({
-          ...saleRow.sales,
-          listing: saleRow.listings,
-          user: saleRow.users,
+          ...row.sale,
+          listing: row.listing,
+          user: row.user,
           markedSoldByAdmin: markedByAdmin,
           paidByAdmin,
         });
@@ -1296,7 +1315,11 @@ export class DatabaseStorage implements IStorage {
     
     try {
       const pendingSales = await db
-        .select()
+        .select({
+          sale: sales,
+          listing: listings,
+          user: users,
+        })
         .from(sales)
         .innerJoin(listings, eq(sales.listingId, listings.id))
         .innerJoin(users, eq(sales.userId, users.id))
@@ -1305,14 +1328,15 @@ export class DatabaseStorage implements IStorage {
       
       const salesWithDetails: SaleWithDetails[] = [];
       
-      for (const saleRow of pendingSales) {
-        const [markedByAdmin] = await db.select().from(users).where(eq(users.id, saleRow.sales.markedSoldByAdminId));
+      for (const row of pendingSales) {
+        const [markedByAdmin] = await db.select().from(users).where(eq(users.id, row.sale.markedSoldByAdminId));
         
         salesWithDetails.push({
-          ...saleRow.sales,
-          listing: saleRow.listings,
-          user: saleRow.users,
+          ...row.sale,
+          listing: row.listing,
+          user: row.user,
           markedSoldByAdmin: markedByAdmin,
+          paidByAdmin: undefined,
         });
       }
       
