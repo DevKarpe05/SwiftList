@@ -4,7 +4,7 @@ import { createServer, type Server } from "http";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
-import { storage } from "./storage";
+import { optimizedStorage as storage } from "./services/optimizedStorage";
 import { setupGoogleAuth, isAuthenticated as isGoogleAuthenticated } from "./googleAuth";
 import { setupAuth as setupReplitAuth, isAuthenticated as isReplitAuthenticated } from "./replitAuth";
 import { setupEmailAuth } from "./emailAuth";
@@ -721,100 +721,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Listings endpoints
+  // Listings endpoints - optimized with batch operations
   app.post('/api/listings', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.id;
-      console.log('📋 Creating listing for user:', userId);
-      console.log('📋 Request body:', JSON.stringify(req.body, null, 2));
+      console.log('🚀 Starting optimized listing creation for user:', userId);
       
       const listingData = insertListingSchema.parse({
         ...req.body,
         userId,
       });
 
-      const listing = await storage.createListing(listingData);
+      // Prepare batch data for single transaction
+      const batchData: any = {
+        listing: listingData
+      };
 
-      // Create title suggestions if provided
+      // Prepare title suggestions if provided
       if (req.body.titleSuggestions && Array.isArray(req.body.titleSuggestions)) {
-        const suggestions = req.body.titleSuggestions.map((suggestion: any, index: number) => ({
-          listingId: listing.id,
+        batchData.titleSuggestions = req.body.titleSuggestions.map((suggestion: any, index: number) => ({
           title: suggestion.title,
           confidence: suggestion.confidence || 0,
           isSelected: index === 0, // First one is selected by default
         }));
-
-        await storage.createTitleSuggestions(suggestions);
       }
 
-      // Log creation data for admin review (important for manual posting)
-      try {
-        const logData = {
-          listingId: listing.id,
-          userId: userId,
-          originalImageUrl: req.body.imageUrl,
-          userSelectedTitle: req.body.title,
-          userModifiedDescription: req.body.description,
-          userSelectedPrice: req.body.price,
-          userSelectedCategory: req.body.category,
-          aiDetectedProduct: req.body.aiDetectedProduct || null,
-          aiGeneratedTitles: req.body.titleSuggestions ? req.body.titleSuggestions.map((s: any) => s.title) : null,
-          aiGeneratedDescription: req.body.originalDescription || null,
-          aiSuggestedPrices: {
-            quickPrice: req.body.quickPrice,
-            medianPrice: req.body.medianPrice,
-            maxPrice: req.body.maxPrice
-          },
-          aiDetectedCategory: req.body.aiDetectedCategory || req.body.category,
-          aiDetectedBrand: req.body.brand,
-          aiDetectedModel: req.body.model,
-          aiConfidenceScore: req.body.confidence || null,
-          sessionData: {
-            pricingStrategy: req.body.pricingStrategy,
-            condition: req.body.condition,
-            additionalImages: req.body.additionalImages
-          },
-          userAgent: req.headers['user-agent'] || null,
-          ipAddress: req.ip || req.connection.remoteAddress || null,
-        };
-        
-        await storage.createListingCreationLog(logData);
-        console.log('✓ Logged listing creation data for admin review');
-      } catch (logError) {
-        console.error('Failed to log listing creation data:', logError);
-      }
+      // Prepare creation log for admin review
+      batchData.creationLog = {
+        userId: userId,
+        originalImageUrl: req.body.imageUrl,
+        userSelectedTitle: req.body.title,
+        userModifiedDescription: req.body.description,
+        userSelectedPrice: req.body.price,
+        userSelectedCategory: req.body.category,
+        aiDetectedProduct: req.body.aiDetectedProduct || null,
+        aiGeneratedTitles: req.body.titleSuggestions ? req.body.titleSuggestions.map((s: any) => s.title) : null,
+        aiGeneratedDescription: req.body.originalDescription || null,
+        aiSuggestedPrices: {
+          quickPrice: req.body.quickPrice,
+          medianPrice: req.body.medianPrice,
+          maxPrice: req.body.maxPrice
+        },
+        aiDetectedCategory: req.body.aiDetectedCategory || req.body.category,
+        aiDetectedBrand: req.body.brand,
+        aiDetectedModel: req.body.model,
+        aiConfidenceScore: req.body.confidence || null,
+        sessionData: {
+          pricingStrategy: req.body.pricingStrategy,
+          condition: req.body.condition,
+          additionalImages: req.body.additionalImages
+        },
+        userAgent: req.headers['user-agent'] || null,
+        ipAddress: req.ip || req.connection.remoteAddress || null,
+      };
 
-      // Check if real OLX posting is enabled and configured
-      const enableRealPosting = process.env.ENABLE_REAL_OLX_POSTING === 'true';
-      const hasOlxSession = !!process.env.OLX_STORAGE_B64;
-      
-      if (enableRealPosting && hasOlxSession) {
-        // Real OLX posting enabled and session available
-        try {
-          const { postToOlxDirect } = await import("./bots/directOlxBot");
-          
-          postToOlxDirect(listing).then(result => {
-            if (result.success) {
-              console.log(`✓ Successfully posted to REAL OLX: ${result.url}`);
-            } else {
-              console.error(`✗ Failed to post to real OLX: ${result.error}`);
-            }
-          }).catch(error => {
-            console.error("Real OLX posting error:", error);
-          });
-          
-          console.log(`🔴 REAL OLX POSTING initiated for listing ${listing.id}`);
-        } catch (error: any) {
-          console.error("Failed to start real OLX posting:", error);
-          // Fallback to pending state for admin review
-          console.log("Real OLX posting failed, listing remains pending for admin review");
-        }
-      } else {
-        // Safe mode: simulation only - keep status as pending for admin review
-        console.log(`🟡 SIMULATION MODE: Not posting to real OLX (Enable: ${enableRealPosting}, Session: ${hasOlxSession})`);
-        // No automatic status update - listing stays in pending state for admin management
-      }
+      // Use optimized storage service for batch creation
+      const listing = await storage.createListingBatch(batchData);
 
+      console.log(`✅ Listing created successfully - ready for manual posting by admin`);
       res.json(listing);
     } catch (error) {
       console.error("Create listing error:", error);
@@ -976,47 +940,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Retry failed posting endpoint
-  app.post('/api/listings/:id/retry', isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.user.id;
-      const listing = await storage.getListing(req.params.id);
-      
-      if (!listing || listing.userId !== userId) {
-        return res.status(404).json({ message: "Listing not found" });
-      }
-
-      const { platform } = req.body;
-      
-      if (platform === 'olx') {
-        await storage.updateListing(req.params.id, { olxStatus: 'pending' });
-        
-        // Simulate retry
-        setTimeout(async () => {
-          const success = Math.random() > 0.2; // 80% success rate
-          await storage.updateListing(req.params.id, {
-            olxStatus: success ? 'posted' : 'failed',
-            olxUrl: success ? `https://olx.in/listing/${req.params.id}` : undefined,
-          });
-        }, 3000);
-      } else if (platform === 'quikr') {
-        await storage.updateListing(req.params.id, { quikrStatus: 'pending' });
-        
-        // Simulate retry
-        setTimeout(async () => {
-          const success = Math.random() > 0.2; // 80% success rate
-          await storage.updateListing(req.params.id, {
-            quikrStatus: success ? 'posted' : 'failed',
-            quikrUrl: success ? `https://quikr.com/listing/${req.params.id}` : undefined,
-          });
-        }, 3000);
-      }
-
-      res.json({ message: "Retry initiated" });
-    } catch (error) {
-      console.error("Retry error:", error);
-      res.status(500).json({ message: "Failed to retry posting" });
-    }
-  });
+  // Note: Retry functionality removed - all posting is now manual via admin dashboard
 
   // OLX Session Management Routes (Sprint 1+2)
   app.get('/api/olx/session-status', isAuthenticated, async (req, res) => {

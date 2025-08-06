@@ -1,12 +1,8 @@
-import { runOlxBot } from './olxBot';
-import type { PostingBot } from './bot.types';
+// Bot registry disabled - all posting is now manual via admin dashboard
+// No automated posting bots are used in the current system
 
-export const BotRegistry: Record<string, PostingBot> = {
-  OLX: runOlxBot,
-  // TODO: Add Quikr and Facebook Marketplace bots
-  // QUIKR: runQuikrBot,
-  // FACEBOOK: runFacebookBot,
-};
-
-export { runOlxBot };
 export type { PostingBot } from './bot.types';
+
+export const BotRegistry: Record<string, any> = {
+  // Manual posting only - automated bots disabled for manual control
+};

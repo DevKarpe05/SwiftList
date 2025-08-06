@@ -23,7 +23,7 @@ import {
 } from "@shared/schema";
 import { eq, desc, and, or } from "drizzle-orm";
 
-// Import db with error handling
+// Import db with optimized connection handling
 let db: any = null;
 let dbConnected = false;
 
@@ -32,20 +32,15 @@ async function initializeDb() {
     const dbModule = await import("./db");
     db = dbModule.db;
     dbConnected = true;
-    console.log("Database imported successfully");
+    console.log("✅ Database connection established");
   } catch (error) {
-    console.warn("Database import failed, falling back to memory storage:", error);
+    console.error("❌ Database initialization failed:", error);
+    throw new Error("Database connection required");
   }
 }
 
 // Initialize database on module load
 initializeDb().catch(console.error);
-
-// In-memory storage for fallback
-const inMemoryStorage = {
-  listings: new Map<string, Listing>(),
-  titleSuggestions: new Map<string, InsertTitleSuggestion[]>(),
-};
 
 // Interface for storage operations
 export interface IStorage {
@@ -227,50 +222,10 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  // Listing operations
+  // Listing operations - optimized
   async createListing(listing: InsertListing): Promise<Listing> {
     if (!db || !dbConnected) {
-      console.warn("Database not available, using in-memory storage");
-      const newListing: Listing = {
-        id: `temp-${Date.now()}`,
-        userId: listing.userId,
-        title: listing.title,
-        description: listing.description,
-        price: listing.price,
-        imageUrl: listing.imageUrl,
-        additionalImages: listing.additionalImages || [],
-        category: listing.category || null,
-        condition: listing.condition || null,
-        brand: listing.brand || null,
-        model: listing.model || null,
-        pricingStrategy: listing.pricingStrategy || null,
-        medianPrice: listing.medianPrice || null,
-        quickPrice: listing.quickPrice || null,
-        maxPrice: listing.maxPrice || null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        isVerified: false,
-        olxStatus: "pending",
-        quikrStatus: "pending", 
-        facebookStatus: "pending",
-        olxUrl: null,
-        quikrUrl: null,
-        facebookUrl: null,
-        olxFailureCode: null,
-        olxFailureReason: null,
-        quikrFailureCode: null,
-        quikrFailureReason: null,
-        facebookFailureCode: null,
-        facebookFailureReason: null,
-        olxAttempts: 0,
-        quikrAttempts: 0,
-        facebookAttempts: 0,
-        olxLastAttempt: null,
-        quikrLastAttempt: null,
-        facebookLastAttempt: null
-      };
-      inMemoryStorage.listings.set(newListing.id, newListing);
-      return newListing;
+      throw new Error("Database connection required for listing creation");
     }
     
     try {
@@ -280,35 +235,8 @@ export class DatabaseStorage implements IStorage {
         .returning();
       return newListing;
     } catch (error) {
-      console.error("Database error in createListing, using in-memory fallback:", error);
-      const newListing: Listing = {
-        id: `temp-${Date.now()}`,
-        ...listing,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        isVerified: false,
-        olxStatus: "pending",
-        quikrStatus: "pending", 
-        facebookStatus: "pending",
-        olxUrl: null,
-        quikrUrl: null,
-        facebookUrl: null,
-        olxFailureCode: null,
-        olxFailureReason: null,
-        quikrFailureCode: null,
-        quikrFailureReason: null,
-        facebookFailureCode: null,
-        facebookFailureReason: null,
-        olxAttempts: 0,
-        quikrAttempts: 0,
-        facebookAttempts: 0,
-        olxLastAttempt: null,
-        quikrLastAttempt: null,
-        facebookLastAttempt: null,
-        additionalImages: []
-      };
-      inMemoryStorage.listings.set(newListing.id, newListing);
-      return newListing;
+      console.error("Database error in createListing:", error);
+      throw new Error(`Failed to create listing: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   }
 
@@ -564,12 +492,7 @@ export class DatabaseStorage implements IStorage {
   // Title suggestion operations
   async createTitleSuggestions(suggestions: InsertTitleSuggestion[]): Promise<void> {
     if (!db || !dbConnected) {
-      console.log("In-memory createTitleSuggestions:", suggestions.length, "suggestions");
-      if (suggestions.length > 0) {
-        const listingId = suggestions[0].listingId;
-        inMemoryStorage.titleSuggestions.set(listingId, suggestions);
-      }
-      return;
+      throw new Error("Database connection required for title suggestions");
     }
     
     try {
@@ -577,11 +500,8 @@ export class DatabaseStorage implements IStorage {
         await db.insert(titleSuggestions).values(suggestions);
       }
     } catch (error) {
-      console.error("Database error in createTitleSuggestions, using in-memory fallback:", error);
-      if (suggestions.length > 0) {
-        const listingId = suggestions[0].listingId;
-        inMemoryStorage.titleSuggestions.set(listingId, suggestions);
-      }
+      console.error("Database error in createTitleSuggestions:", error);
+      throw new Error(`Failed to create title suggestions: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   }
 
@@ -885,14 +805,14 @@ export class DatabaseStorage implements IStorage {
   // Admin logging operations
   async createListingCreationLog(log: InsertListingCreationLog): Promise<void> {
     if (!db || !dbConnected) {
-      console.warn("Database not available, skipping listing creation log");
-      return;
+      throw new Error("Database connection required for creation log");
     }
     
     try {
       await db.insert(listingCreationLogs).values(log);
     } catch (error) {
       console.error("Database error in createListingCreationLog:", error);
+      throw new Error(`Failed to create listing log: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   }
 
