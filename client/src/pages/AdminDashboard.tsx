@@ -139,9 +139,9 @@ export default function AdminDashboard() {
       postingUrl?: string;
       failureReason?: string;
     }) => {
-      return apiRequest(`/api/admin/marketplace-postings/${listingId}/${marketplace}/${status}`, {
-        method: 'POST',
-        body: { postingUrl, failureReason },
+      return apiRequest('POST', `/api/admin/marketplace-postings/${listingId}/${marketplace}/${status}`, {
+        postingUrl,
+        failureReason
       });
     },
     onSuccess: () => {
@@ -163,9 +163,9 @@ export default function AdminDashboard() {
   // Send message mutation
   const sendMessageMutation = useMutation({
     mutationFn: async (data: MessageFormData) => {
-      return apiRequest('/api/admin/messages', {
-        method: 'POST',
-        body: data,
+      return apiRequest('POST', '/api/admin/messages', {
+        ...data,
+        recipientId: selectedUserId,
       });
     },
     onSuccess: () => {
