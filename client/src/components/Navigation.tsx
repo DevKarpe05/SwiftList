@@ -1,13 +1,16 @@
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/useAuth";
 import { useQuery } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Sparkles, LogOut, MessageCircle } from "lucide-react";
-import { Link, useLocation } from "wouter";
 
-export default function Navigation() {
+interface NavigationProps {
+  activeTab?: string;
+  setActiveTab?: (tab: string) => void;
+}
+
+export default function Navigation({ activeTab, setActiveTab }: NavigationProps) {
   const { user, isAuthenticated } = useAuth();
-  const [location] = useLocation();
 
   const { data: unreadCount } = useQuery<{ count: number }>({
     queryKey: ['/api/messages/unread-count'],
@@ -17,6 +20,12 @@ export default function Navigation() {
 
   const handleLogout = () => {
     window.location.href = "/api/auth/logout";
+  };
+
+  const handleTabClick = (tab: string) => {
+    if (setActiveTab) {
+      setActiveTab(tab);
+    }
   };
 
   return (
@@ -31,45 +40,63 @@ export default function Navigation() {
               <span className="text-xl font-bold text-slate-900">FlipBot</span>
             </div>
             <div className="hidden md:flex items-center space-x-6 ml-8">
-              <a 
-                href="#upload-section" 
-                className="text-slate-700 hover:text-purple-600 transition-colors font-medium"
+              <Button
+                variant="ghost"
+                onClick={() => handleTabClick('create')}
+                className={`text-slate-700 hover:text-purple-600 transition-colors font-medium ${
+                  activeTab === 'create' ? 'text-purple-600' : ''
+                }`}
+                data-testid="nav-create"
               >
-                Upload
-              </a>
-              <a 
-                href="/enhance" 
-                className="text-slate-700 hover:text-purple-600 transition-colors font-medium flex items-center gap-1"
+                Create Listings
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => handleTabClick('enhance')}
+                className={`text-slate-700 hover:text-purple-600 transition-colors font-medium flex items-center gap-1 ${
+                  activeTab === 'enhance' ? 'text-purple-600' : ''
+                }`}
+                data-testid="nav-enhance"
               >
                 <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">AI</span>
                 Enhance Images
-              </a>
-              <Link href="/messages">
-                <a className={`text-slate-700 hover:text-purple-600 transition-colors font-medium flex items-center gap-2 ${
-                  location === '/messages' ? 'text-purple-600' : ''
-                }`}>
-                  <MessageCircle className="w-4 h-4" />
-                  Messages
-                  {unreadCount && unreadCount.count > 0 && (
-                    <Badge variant="destructive" className="px-1.5 py-0 text-xs h-5 min-w-5 rounded-full">
-                      {unreadCount.count}
-                    </Badge>
-                  )}
-                </a>
-              </Link>
-              <a 
-                href="#dashboard-section" 
-                className="text-slate-700 hover:text-purple-600 transition-colors font-medium"
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => handleTabClick('messages')}
+                className={`text-slate-700 hover:text-purple-600 transition-colors font-medium flex items-center gap-2 ${
+                  activeTab === 'messages' ? 'text-purple-600' : ''
+                }`}
+                data-testid="nav-messages"
               >
-                Dashboard
-              </a>
-              <a 
-                href="#stats-section" 
-                className="text-slate-700 hover:text-purple-600 transition-colors font-medium"
+                <MessageCircle className="w-4 h-4" />
+                Messages
+                {unreadCount && unreadCount.count > 0 && (
+                  <Badge variant="destructive" className="px-1.5 py-0 text-xs h-5 min-w-5 rounded-full">
+                    {unreadCount.count}
+                  </Badge>
+                )}
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => handleTabClick('manage')}
+                className={`text-slate-700 hover:text-purple-600 transition-colors font-medium ${
+                  activeTab === 'manage' ? 'text-purple-600' : ''
+                }`}
+                data-testid="nav-manage"
+              >
+                Manage
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => handleTabClick('analytics')}
+                className={`text-slate-700 hover:text-purple-600 transition-colors font-medium ${
+                  activeTab === 'analytics' ? 'text-purple-600' : ''
+                }`}
+                data-testid="nav-analytics"
               >
                 Analytics
-              </a>
-
+              </Button>
             </div>
           </div>
           <div className="flex items-center space-x-4">
@@ -92,6 +119,7 @@ export default function Navigation() {
               size="sm"
               onClick={handleLogout}
               className="text-slate-500 hover:text-slate-700"
+              data-testid="button-logout"
             >
               <LogOut className="w-4 h-4" />
             </Button>
