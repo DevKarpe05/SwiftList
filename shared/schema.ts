@@ -87,6 +87,40 @@ export const titleSuggestions = pgTable("title_suggestions", {
   isSelected: boolean("is_selected").default(false),
 });
 
+// New table to store listing creation input/output data for admin review
+export const listingCreationLogs = pgTable("listing_creation_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  listingId: varchar("listing_id").references(() => listings.id),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  
+  // User inputs
+  originalImageUrl: varchar("original_image_url").notNull(),
+  userSelectedTitle: varchar("user_selected_title"),
+  userModifiedDescription: text("user_modified_description"),
+  userSelectedPrice: decimal("user_selected_price", { precision: 10, scale: 2 }),
+  userSelectedCategory: varchar("user_selected_category"),
+  
+  // AI Generated outputs
+  aiDetectedProduct: varchar("ai_detected_product"),
+  aiGeneratedTitles: jsonb("ai_generated_titles").$type<string[]>(),
+  aiGeneratedDescription: text("ai_generated_description"),
+  aiSuggestedPrices: jsonb("ai_suggested_prices").$type<{
+    quickPrice?: number;
+    medianPrice?: number;
+    maxPrice?: number;
+  }>(),
+  aiDetectedCategory: varchar("ai_detected_category"),
+  aiDetectedBrand: varchar("ai_detected_brand"),
+  aiDetectedModel: varchar("ai_detected_model"),
+  aiConfidenceScore: decimal("ai_confidence_score", { precision: 5, scale: 2 }),
+  
+  // Metadata
+  sessionData: jsonb("session_data"),
+  userAgent: text("user_agent"),
+  ipAddress: varchar("ip_address", { length: 45 }),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   listings: many(listings),
@@ -107,6 +141,17 @@ export const titleSuggestionsRelations = relations(titleSuggestions, ({ one }) =
   }),
 }));
 
+export const listingCreationLogsRelations = relations(listingCreationLogs, ({ one }) => ({
+  listing: one(listings, {
+    fields: [listingCreationLogs.listingId],
+    references: [listings.id],
+  }),
+  user: one(users, {
+    fields: [listingCreationLogs.userId],
+    references: [users.id],
+  }),
+}));
+
 // Insert schemas
 export const insertListingSchema = createInsertSchema(listings).omit({
   id: true,
@@ -116,6 +161,11 @@ export const insertListingSchema = createInsertSchema(listings).omit({
 
 export const insertTitleSuggestionSchema = createInsertSchema(titleSuggestions).omit({
   id: true,
+});
+
+export const insertListingCreationLogSchema = createInsertSchema(listingCreationLogs).omit({
+  id: true,
+  createdAt: true,
 });
 
 // Types
@@ -149,6 +199,8 @@ export type InsertListing = z.infer<typeof insertListingSchema>;
 export type Listing = typeof listings.$inferSelect;
 export type InsertTitleSuggestion = z.infer<typeof insertTitleSuggestionSchema>;
 export type TitleSuggestion = typeof titleSuggestions.$inferSelect;
+export type InsertListingCreationLog = z.infer<typeof insertListingCreationLogSchema>;
+export type ListingCreationLog = typeof listingCreationLogs.$inferSelect;
 
 // Extended types for API responses
 export type ListingWithSuggestions = Listing & {

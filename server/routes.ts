@@ -616,6 +616,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await storage.createTitleSuggestions(suggestions);
       }
 
+      // Log creation data for admin review (important for manual posting)
+      try {
+        const logData = {
+          listingId: listing.id,
+          userId: userId,
+          originalImageUrl: req.body.imageUrl,
+          userSelectedTitle: req.body.title,
+          userModifiedDescription: req.body.description,
+          userSelectedPrice: req.body.price,
+          userSelectedCategory: req.body.category,
+          aiDetectedProduct: req.body.aiDetectedProduct || null,
+          aiGeneratedTitles: req.body.titleSuggestions ? req.body.titleSuggestions.map((s: any) => s.title) : null,
+          aiGeneratedDescription: req.body.originalDescription || null,
+          aiSuggestedPrices: {
+            quickPrice: req.body.quickPrice,
+            medianPrice: req.body.medianPrice,
+            maxPrice: req.body.maxPrice
+          },
+          aiDetectedCategory: req.body.aiDetectedCategory || req.body.category,
+          aiDetectedBrand: req.body.brand,
+          aiDetectedModel: req.body.model,
+          aiConfidenceScore: req.body.confidence || null,
+          sessionData: {
+            pricingStrategy: req.body.pricingStrategy,
+            condition: req.body.condition,
+            additionalImages: req.body.additionalImages
+          },
+          userAgent: req.headers['user-agent'] || null,
+          ipAddress: req.ip || req.connection.remoteAddress || null,
+        };
+        
+        await storage.createListingCreationLog(logData);
+        console.log('✓ Logged listing creation data for admin review');
+      } catch (logError) {
+        console.error('Failed to log listing creation data:', logError);
+      }
+
       // Check if real OLX posting is enabled and configured
       const enableRealPosting = process.env.ENABLE_REAL_OLX_POSTING === 'true';
       const hasOlxSession = !!process.env.OLX_STORAGE_B64;
@@ -1300,6 +1337,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
         success: false,
         message: error instanceof Error ? error.message : "Failed to enhance image" 
       });
+    }
+  });
+
+  // Admin routes for listing creation logs (dev access only)
+  app.get('/api/admin/creation-logs', isAuthenticated, async (req: any, res) => {
+    try {
+      const logs = await storage.getAllListingCreationLogs();
+      res.json(logs);
+    } catch (error) {
+      console.error('Error fetching creation logs:', error);
+      res.status(500).json({ message: 'Failed to fetch creation logs' });
+    }
+  });
+
+  app.post('/api/admin/log-creation', isAuthenticated, async (req: any, res) => {
+    try {
+      const logData = {
+        listingId: req.body.listingId || null,
+        userId: req.user.id,
+        originalImageUrl: req.body.originalImageUrl,
+        userSelectedTitle: req.body.userSelectedTitle || null,
+        userModifiedDescription: req.body.userModifiedDescription || null,
+        userSelectedPrice: req.body.userSelectedPrice || null,
+        userSelectedCategory: req.body.userSelectedCategory || null,
+        aiDetectedProduct: req.body.aiDetectedProduct || null,
+        aiGeneratedTitles: req.body.aiGeneratedTitles || null,
+        aiGeneratedDescription: req.body.aiGeneratedDescription || null,
+        aiSuggestedPrices: req.body.aiSuggestedPrices || null,
+        aiDetectedCategory: req.body.aiDetectedCategory || null,
+        aiDetectedBrand: req.body.aiDetectedBrand || null,
+        aiDetectedModel: req.body.aiDetectedModel || null,
+        aiConfidenceScore: req.body.aiConfidenceScore || null,
+        sessionData: req.body.sessionData || null,
+        userAgent: req.headers['user-agent'] || null,
+        ipAddress: req.ip || req.connection.remoteAddress || null,
+      };
+
+      await storage.createListingCreationLog(logData);
+      res.json({ success: true, message: 'Creation log saved' });
+    } catch (error) {
+      console.error('Error saving creation log:', error);
+      res.status(500).json({ message: 'Failed to save creation log' });
     }
   });
 

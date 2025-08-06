@@ -46,6 +46,13 @@ export default function Navigation() {
               >
                 Analytics
               </a>
+              <a 
+                href="/admin" 
+                className="text-slate-700 hover:text-purple-600 transition-colors font-medium flex items-center gap-1"
+              >
+                <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full">ADMIN</span>
+                Review Listings
+              </a>
             </div>
           </div>
           <div className="flex items-center space-x-4">

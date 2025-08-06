@@ -2,6 +2,7 @@ import {
   users,
   listings,
   titleSuggestions,
+  listingCreationLogs,
   type User,
   type InsertUser,
   type UpsertUser,
@@ -9,6 +10,8 @@ import {
   type InsertListing,
   type ListingWithSuggestions,
   type InsertTitleSuggestion,
+  type InsertListingCreationLog,
+  type ListingCreationLog,
 } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
 
@@ -71,6 +74,10 @@ export interface IStorage {
     pendingListings: number;
     totalValue: number;
   }>;
+
+  // Admin logging operations
+  createListingCreationLog(log: InsertListingCreationLog): Promise<void>;
+  getAllListingCreationLogs(): Promise<(ListingCreationLog & { user: User })[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -644,6 +651,43 @@ export class DatabaseStorage implements IStorage {
         pendingListings,
         totalValue,
       };
+    }
+  }
+
+  // Admin logging operations
+  async createListingCreationLog(log: InsertListingCreationLog): Promise<void> {
+    if (!db || !dbConnected) {
+      console.warn("Database not available, skipping listing creation log");
+      return;
+    }
+    
+    try {
+      await db.insert(listingCreationLogs).values(log);
+    } catch (error) {
+      console.error("Database error in createListingCreationLog:", error);
+    }
+  }
+
+  async getAllListingCreationLogs(): Promise<(ListingCreationLog & { user: User })[]> {
+    if (!db || !dbConnected) {
+      console.warn("Database not available, returning empty logs");
+      return [];
+    }
+    
+    try {
+      const logs = await db
+        .select()
+        .from(listingCreationLogs)
+        .innerJoin(users, eq(listingCreationLogs.userId, users.id))
+        .orderBy(desc(listingCreationLogs.createdAt));
+      
+      return logs.map(log => ({
+        ...log.listing_creation_logs,
+        user: log.users
+      }));
+    } catch (error) {
+      console.error("Database error in getAllListingCreationLogs:", error);
+      return [];
     }
   }
 }
