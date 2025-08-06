@@ -832,9 +832,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         title: z.string().optional(),
         description: z.string().optional(),
         price: z.string().optional(),
+        category: z.string().optional(),
         condition: z.string().optional(),
+        imageUrl: z.string().optional(),
         olxStatus: z.string().optional(),
         quikrStatus: z.string().optional(),
+        facebookStatus: z.string().optional(),
       }).parse(req.body);
 
       const updatedListing = await storage.updateListing(req.params.id, updates);

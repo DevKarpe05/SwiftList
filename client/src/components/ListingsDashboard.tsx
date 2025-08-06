@@ -8,12 +8,14 @@ import { apiRequest } from "@/lib/queryClient";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { Plus, ExternalLink, Edit, Trash2, RotateCcw, Loader2, Sparkles } from "lucide-react";
 import { useState } from "react";
+import { useLocation } from "wouter";
 import type { ListingWithSuggestions } from "@shared/schema";
 
 export default function ListingsDashboard() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [, navigate] = useLocation();
 
   const { data: allListings, isLoading } = useQuery<ListingWithSuggestions[]>({
     queryKey: ['/api/listings'],
@@ -339,7 +341,12 @@ export default function ListingsDashboard() {
                               Retry Facebook
                             </Button>
                           )}
-                          <Button size="sm" variant="ghost" className="text-slate-500 hover:text-slate-700">
+                          <Button 
+                            size="sm" 
+                            variant="ghost" 
+                            className="text-slate-500 hover:text-slate-700"
+                            onClick={() => navigate(`/edit-listing/${listing.id}`)}
+                          >
                             <Edit className="w-4 h-4" />
                           </Button>
                           {listing.olxUrl && (

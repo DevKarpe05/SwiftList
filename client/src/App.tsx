@@ -9,6 +9,7 @@ import Home from "@/pages/home";
 import AdminDashboard from "@/pages/AdminDashboard";
 import AdminLogin from "@/pages/admin-login";
 import MySales from "@/pages/MySales";
+import EditListing from "@/pages/EditListing";
 
 import { useAuth } from "@/hooks/useAuth";
 
@@ -29,6 +30,7 @@ function Router() {
           <Route path="/admin-dashboard" component={AdminDashboard} />
           <Route path="/admin-login" component={AdminLogin} />
           <Route path="/my-sales" component={MySales} />
+          <Route path="/edit-listing/:id" component={EditListing} />
         </>
       )}
       <Route component={NotFound} />
