@@ -41,42 +41,48 @@ export default function Navigation({ activeTab, setActiveTab }: NavigationProps)
               <span className="text-xl font-bold text-slate-900">FlipBot</span>
             </div>
             <div className="hidden md:flex items-center space-x-6 ml-8">
-              <Button
-                variant="ghost"
-                onClick={() => handleTabClick('create')}
-                className={`text-slate-700 hover:text-purple-600 transition-colors font-medium ${
-                  activeTab === 'create' ? 'text-purple-600' : ''
-                }`}
-                data-testid="nav-create"
-              >
-                Create Listings
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => handleTabClick('messages')}
-                className={`text-slate-700 hover:text-purple-600 transition-colors font-medium flex items-center gap-2 ${
-                  activeTab === 'messages' ? 'text-purple-600' : ''
-                }`}
-                data-testid="nav-messages"
-              >
-                <MessageCircle className="w-4 h-4" />
-                Messages
-                {unreadCount && unreadCount.count > 0 && (
-                  <Badge variant="destructive" className="px-1.5 py-0 text-xs h-5 min-w-5 rounded-full">
-                    {unreadCount.count}
-                  </Badge>
-                )}
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => handleTabClick('manage')}
-                className={`text-slate-700 hover:text-purple-600 transition-colors font-medium ${
-                  activeTab === 'manage' ? 'text-purple-600' : ''
-                }`}
-                data-testid="nav-manage"
-              >
-                Dashboard
-              </Button>
+              <Link href="/">
+                <Button
+                  variant="ghost"
+                  onClick={() => handleTabClick('create')}
+                  className={`text-slate-700 hover:text-purple-600 transition-colors font-medium ${
+                    activeTab === 'create' ? 'text-purple-600' : ''
+                  }`}
+                  data-testid="nav-create"
+                >
+                  Create Listings
+                </Button>
+              </Link>
+              <Link href="/">
+                <Button
+                  variant="ghost" 
+                  onClick={() => handleTabClick('messages')}
+                  className={`text-slate-700 hover:text-purple-600 transition-colors font-medium flex items-center gap-2 ${
+                    activeTab === 'messages' ? 'text-purple-600' : ''
+                  }`}
+                  data-testid="nav-messages"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  Messages
+                  {unreadCount && unreadCount.count > 0 && (
+                    <Badge variant="destructive" className="px-1.5 py-0 text-xs h-5 min-w-5 rounded-full">
+                      {unreadCount.count}
+                    </Badge>
+                  )}
+                </Button>
+              </Link>
+              <Link href="/">
+                <Button
+                  variant="ghost"
+                  onClick={() => handleTabClick('manage')}
+                  className={`text-slate-700 hover:text-purple-600 transition-colors font-medium ${
+                    activeTab === 'manage' ? 'text-purple-600' : ''
+                  }`}
+                  data-testid="nav-manage"
+                >
+                  Dashboard
+                </Button>
+              </Link>
               <Link href="/my-sales">
                 <Button
                   variant="ghost"

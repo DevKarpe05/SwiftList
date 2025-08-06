@@ -327,6 +327,7 @@ export default function AdminDashboard() {
       setSelectedListing(null);
       queryClient.invalidateQueries({ queryKey: ['/api/admin/sales'] });
       queryClient.invalidateQueries({ queryKey: ['/api/admin/pending-payouts'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/listings'] }); // Remove sold items from listings tab
       queryClient.invalidateQueries({ queryKey: ['/api/messages/unread-count'] });
       toast({
         title: "Success",
