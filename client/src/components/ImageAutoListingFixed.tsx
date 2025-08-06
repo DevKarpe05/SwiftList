@@ -6,8 +6,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { CloudUpload, Sparkles, Loader2, RotateCcw, Smartphone, Car, Laptop, Zap, Scissors } from "lucide-react";
-import { ListingGeneration } from "./ListingGeneration";
+import { CloudUpload, Sparkles, Loader2, RotateCcw, Smartphone, Car, Laptop, Zap, Scissors, Save, Rocket } from "lucide-react";
+
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -90,6 +90,83 @@ export default function ImageAutoListingFixed() {
         variant: "destructive",
       });
     },
+  });
+
+  // Save draft mutation
+  const saveDraftMutation = useMutation({
+    mutationFn: async () => {
+      if (!listingData) return;
+      
+      const draftPayload = {
+        title: listingData.title,
+        description: listingData.description,
+        price: String(selectedPrice || listingData.pricing.medianPrice),
+        imageUrl: listingData.imageUrl,
+        category: listingData.category || 'general',
+        condition: listingData.condition || 'good',
+        status: 'draft',
+        ...(listingData.brand && { brand: listingData.brand }),
+        ...(listingData.model && { model: listingData.model }),
+        pricingStrategy: selectedPriceType || 'balanced'
+      };
+
+      return await apiRequest('POST', '/api/listings', draftPayload);
+    },
+    onSuccess: () => {
+      toast({
+        title: "Draft Saved",
+        description: "Your listing has been saved as a draft",
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/listings'] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Save Failed",
+        description: error.message || "Failed to save draft",
+        variant: "destructive",
+      });
+    }
+  });
+
+  // Post listing mutation 
+  const postListingMutation = useMutation({
+    mutationFn: async () => {
+      if (!listingData) return;
+      
+      const priceValue = String(selectedPrice || listingData.pricing.medianPrice);
+      const listingPayload = {
+        title: listingData.title,
+        description: listingData.description,
+        price: priceValue,
+        imageUrl: listingData.imageUrl,
+        category: listingData.category || 'general',
+        condition: listingData.condition || 'good',
+        status: 'active',
+        ...(listingData.brand && { brand: listingData.brand }),
+        ...(listingData.model && { model: listingData.model }),
+        pricingStrategy: selectedPriceType || 'balanced',
+        medianPrice: String(listingData.pricing.medianPrice || priceValue),
+        quickPrice: String(listingData.pricing.quickPrice || priceValue),
+        maxPrice: String(listingData.pricing.maxPrice || priceValue)
+      };
+
+      return await apiRequest('POST', '/api/listings', listingPayload);
+    },
+    onSuccess: () => {
+      toast({
+        title: "Posted Successfully!",
+        description: "Your listing has been posted to all platforms and is now visible in your dashboard",
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/listings'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/stats'] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Posting Failed",
+        description: error.message || "Failed to post listing",
+        variant: "destructive",
+      });
+    }
   });
 
   // Real-time update mutation for when details change
@@ -321,64 +398,14 @@ export default function ImageAutoListingFixed() {
     clearFiles();
   };
 
-
-
-  const handlePostToMarketplace = async () => {
-    if (!listingData) return;
-    
-    toast({
-      title: "Posting to Platforms...",
-      description: "Your listing is being posted to OLX, Quikr and Facebook Marketplace",
-    });
-
-    try {
-      // Create listing in database - ensure all required fields match schema
-      const priceValue = String(selectedPrice || listingData.pricing.medianPrice);
-      const listingPayload = {
-        title: listingData.title,
-        description: listingData.description,
-        price: priceValue,
-        imageUrl: listingData.imageUrl,
-        category: listingData.category || 'general',
-        condition: listingData.condition || 'good',
-        // Optional brand/model fields
-        ...(listingData.brand && { brand: listingData.brand }),
-        ...(listingData.model && { model: listingData.model }),
-        // Pricing strategy data
-        pricingStrategy: selectedPriceType || 'balanced',
-        medianPrice: String(listingData.pricing.medianPrice || priceValue),
-        quickPrice: String(listingData.pricing.quickPrice || priceValue),
-        maxPrice: String(listingData.pricing.maxPrice || priceValue)
-      };
-
-      const response = await apiRequest('POST', '/api/listings', listingPayload);
-      
-      if (response.ok) {
-        const createdListing = await response.json();
-        console.log('✅ Listing created successfully:', createdListing);
-        
-        // Invalidate listings cache to update dashboard
-        await queryClient.invalidateQueries({ queryKey: ['/api/listings'] });
-        await queryClient.invalidateQueries({ queryKey: ['/api/stats'] });
-        
-        toast({
-          title: "Posted Successfully!",
-          description: "Your listing has been posted to all platforms and is now visible in your dashboard",
-        });
-      } else {
-        const errorData = await response.json();
-        console.error('❌ Listing creation failed:', errorData);
-        throw new Error(errorData.message || 'Failed to create listing');
-      }
-    } catch (error: any) {
-      console.error('❌ Post to marketplace error:', error);
-      toast({
-        title: "Posting Failed",
-        description: error.message || "Unable to post to platforms. Please try again.",
-        variant: "destructive",
-      });
-    }
+  const handleSaveDraft = () => {
+    saveDraftMutation.mutate();
   };
+
+  const handlePostToMarketplace = () => {
+    postListingMutation.mutate();
+  };
+
 
   const UploadInterface = () => (
     <Card>
@@ -670,14 +697,85 @@ export default function ImageAutoListingFixed() {
 
           {/* Right Panel: Live Listing Preview */}
           <div className="space-y-4">
-            <ListingGeneration
-              listingData={listingData}
-              imageUrl={listingData.imageUrl}
-              onStartOver={handleStartOver}
-              onPostToMarketplace={handlePostToMarketplace}
-              onPriceChange={setSelectedPrice}
-              onPriceTypeChange={setSelectedPriceType}
-            />
+            <Card>
+              <CardContent className="pt-6">
+                <div className="space-y-4">
+                  <div className="text-center">
+                    <h3 className="text-xl font-bold text-slate-900 mb-2">Generated Listing</h3>
+                    <Badge variant="outline" className="bg-green-50 text-green-700">
+                      <Sparkles className="w-3 h-3 mr-1" />
+                      AI Optimized
+                    </Badge>
+                  </div>
+
+                  {/* Product Image */}
+                  <div className="relative">
+                    <img
+                      src={listingData.imageUrl}
+                      alt="Product"
+                      className="w-full h-48 object-cover rounded-lg border"
+                    />
+                  </div>
+
+                  {/* Generated Title and Description */}
+                  <div className="space-y-3">
+                    <div>
+                      <h4 className="font-semibold text-slate-900">{listingData.title}</h4>
+                      <p className="text-sm text-slate-600 mt-1">{listingData.category}</p>
+                    </div>
+                    
+                    <div>
+                      <p className="text-sm text-slate-700 leading-relaxed">
+                        {listingData.description}
+                      </p>
+                    </div>
+
+                    {/* Price Display */}
+                    <div className="bg-slate-50 rounded-lg p-4">
+                      <div className="text-center">
+                        <div className="text-2xl font-bold text-slate-900">
+                          ₹{selectedPrice.toLocaleString()}
+                        </div>
+                        <p className="text-sm text-slate-600">
+                          {selectedPriceType === 'quick' && 'Quick Sale Price'}
+                          {selectedPriceType === 'balanced' && 'Balanced Price'}
+                          {selectedPriceType === 'max' && 'Maximum Price'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="flex space-x-3">
+                    <Button 
+                      onClick={handleSaveDraft}
+                      disabled={saveDraftMutation.isPending}
+                      className="flex-1"
+                      variant="outline"
+                    >
+                      {saveDraftMutation.isPending ? (
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      ) : (
+                        <Save className="w-4 h-4 mr-2" />
+                      )}
+                      Save Draft
+                    </Button>
+                    <Button 
+                      onClick={handlePostToMarketplace}
+                      disabled={postListingMutation.isPending}
+                      className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+                    >
+                      {postListingMutation.isPending ? (
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      ) : (
+                        <Rocket className="w-4 h-4 mr-2" />
+                      )}
+                      Post to Platforms
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         </div>
       </div>

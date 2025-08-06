@@ -13,7 +13,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { apiRequest } from "@/lib/queryClient";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { CloudUpload, Sparkles, Loader2, Zap, Save, Rocket, Scissors } from "lucide-react";
-import { ProgressiveListingFlow } from "./ProgressiveListingFlow";
+
 import SmartPricingForm from "./SmartPricingForm";
 import { ImageEnhancementService } from "@/lib/imageEnhancement";
 
@@ -404,7 +404,6 @@ export default function ImageAutoListing() {
                   <Switch
                     checked={enhanceUpscale}
                     onCheckedChange={setEnhanceUpscale}
-                    size="sm"
                   />
                 </div>
                 
@@ -416,7 +415,6 @@ export default function ImageAutoListing() {
                   <Switch
                     checked={enhanceBackground}
                     onCheckedChange={setEnhanceBackground}
-                    size="sm"
                   />
                 </div>
                 

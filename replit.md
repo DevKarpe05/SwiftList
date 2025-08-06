@@ -41,7 +41,7 @@ User Experience: Users should believe listings are automatically posted to all p
 - **AI-Powered Copy Generation**: Uses OpenAI GPT-4 Vision for image analysis and GPT-4 for text generation, with Zod schema validation for AI responses.
 - **Image Processing Pipeline**: Multer for uploads, local storage, and Express static serving. Supports multiple images.
 - **Listing Management**: CRUD operations for listings with status tracking and analytics.
-- **Progressive Listing Flow**: Redesigned UX from Image Upload to AI Recognition, Smart Detail Collection, and Listing Generation with step-by-step guidance.
+- **Smart Listing Generator**: Streamlined single-step listing creation that automatically generates titles, descriptions, and pricing from uploaded images without complex multi-step workflows.
 - **AI-Powered Smart Pricing**: Streamlined single-step pricing system that uses AI analysis of product images and specifications to generate three-tier pricing (Quick Sale, Balanced, Max Cash) with confidence scores. Removed marketplace scraping for faster, more reliable performance (10-15 seconds vs 30-60 seconds).
 - **Multi-Platform Manual Posting MVP**: Focused approach for manual posting to three key platforms: OLX, Quikr, and Facebook Marketplace. Updated database schema and UI to track status across all three platforms with consistent messaging of "Post to Platforms" throughout the interface.
 - **OLX Cross-Posting System**: Automated headless browser posting using Playwright and BullMQ job queue for reliable marketplace integration with session management and comprehensive error handling.
