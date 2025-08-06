@@ -4,10 +4,12 @@
 FlipBot is a full-stack web application designed to optimize marketplace listings by leveraging AI to analyze product images. It generates compelling titles, descriptions, and pricing suggestions for platforms like OLX and Quikr, streamlining the listing process for users. The project aims to provide a smart, efficient tool for individuals and businesses to maximize their selling potential on online marketplaces.
 
 ## Recent Changes (January 2025)
+- **Dual Authentication System**: Implemented email/password registration alongside Google OAuth, removing Replit dependency for user sign-up
+- **Enhanced User Experience**: Added "Continue with Email" option with secure registration form, password hashing, and session management
+- **Database Schema Updates**: Modified users table to support both OAuth and local authentication with authProvider and password fields
 - **Performance Optimization**: Removed marketplace scraping entirely and simplified to AI-only pricing for 3-4x faster response times (10-15 seconds instead of 30-60 seconds)
-- **Streamlined User Experience**: Removed Fast Mode toggle - all listings now use optimized AI-powered pricing by default
+- **Streamlined User Experience**: Removed Fast Mode toggle and Watch Demo button - all listings now use optimized AI-powered pricing by default
 - **Enhanced Image Processing**: Maintained image enhancement options (upscaling, background removal) as the primary quality improvement step
-- **Single API Call Flow**: Simplified from multi-step scraping process to single ChatGPT call for pricing analysis
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
