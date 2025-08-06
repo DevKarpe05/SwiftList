@@ -1390,6 +1390,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Simple upload endpoint for editing listings
+  app.post('/api/upload', isAuthenticated, upload.single('image'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No image file provided" });
+      }
+
+      const imageUrl = `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`;
+      
+      console.log('📁 Simple upload successful:', {
+        filename: req.file.filename,
+        originalname: req.file.originalname,
+        imageUrl
+      });
+
+      res.json({
+        success: true,
+        message: 'Image uploaded successfully',
+        imageUrl,
+        filename: req.file.filename
+      });
+    } catch (error) {
+      console.error('Simple upload error:', error);
+      // Clean up uploaded file if it exists
+      if (req.file?.path && fs.existsSync(req.file.path)) {
+        fs.unlinkSync(req.file.path);
+      }
+      res.status(500).json({ 
+        success: false,
+        message: error instanceof Error ? error.message : "Failed to upload image" 
+      });
+    }
+  });
+
   // Admin routes for listing creation logs (admin access only)
   app.get('/api/admin/creation-logs', isAuthenticated, isAdmin, async (req: any, res) => {
     try {

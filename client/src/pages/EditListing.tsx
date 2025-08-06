@@ -106,7 +106,24 @@ export default function EditListing() {
     mutationFn: async (file: File) => {
       const formData = new FormData();
       formData.append('image', file);
-      const response = await apiRequest('POST', '/api/upload', formData);
+      
+      // Use fetch directly instead of apiRequest for file uploads
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+      
+      if (!response.ok) {
+        throw new Error(`Upload failed: ${response.status}`);
+      }
+      
+      const contentType = response.headers.get('content-type');
+      if (!contentType || !contentType.includes('application/json')) {
+        const text = await response.text();
+        throw new Error(`Server returned HTML instead of JSON: ${text.substring(0, 100)}...`);
+      }
+      
       return response.json();
     },
     onError: (error) => {
