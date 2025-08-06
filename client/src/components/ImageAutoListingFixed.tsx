@@ -37,6 +37,8 @@ export default function ImageAutoListingFixed() {
   const [listingData, setListingData] = useState<any>(null);
   const [selectedPrice, setSelectedPrice] = useState<number>(0);
   const [selectedPriceType, setSelectedPriceType] = useState<string>('balanced');
+  const [editableTitle, setEditableTitle] = useState<string>('');
+  const [editableDescription, setEditableDescription] = useState<string>('');
   const [userDetails, setUserDetails] = useState({
     condition: 'good',
     storage: '',
@@ -77,9 +79,11 @@ export default function ImageAutoListingFixed() {
       setClassificationResult(data.classification);
       setListingData(data);
       setSelectedPrice(data.pricing.medianPrice); // Set initial price
+      setEditableTitle(data.title || ''); // Initialize editable title
+      setEditableDescription(data.description || ''); // Initialize editable description
       toast({
         title: "Listing Generated Successfully!",
-        description: "Your listing is ready. Update details to refine pricing.",
+        description: "Your listing is ready. Edit title, description, and choose your preferred price.",
       });
     },
     onError: (error) => {
@@ -98,8 +102,8 @@ export default function ImageAutoListingFixed() {
       if (!listingData) return;
       
       const draftPayload = {
-        title: listingData.title,
-        description: listingData.description,
+        title: editableTitle || listingData.title,
+        description: editableDescription || listingData.description,
         price: String(selectedPrice || listingData.pricing.medianPrice),
         imageUrl: listingData.imageUrl,
         category: listingData.category || 'general',
@@ -135,8 +139,8 @@ export default function ImageAutoListingFixed() {
       
       const priceValue = String(selectedPrice || listingData.pricing.medianPrice);
       const listingPayload = {
-        title: listingData.title,
-        description: listingData.description,
+        title: editableTitle || listingData.title,
+        description: editableDescription || listingData.description,
         price: priceValue,
         imageUrl: listingData.imageUrl,
         category: listingData.category || 'general',
@@ -178,6 +182,8 @@ export default function ImageAutoListingFixed() {
     onSuccess: (data) => {
       if (data) {
         setListingData(data);
+        setEditableTitle(data.title || ''); // Update editable title
+        setEditableDescription(data.description || ''); // Update editable description
       }
     },
     onError: (error) => {
@@ -717,33 +723,104 @@ export default function ImageAutoListingFixed() {
                     />
                   </div>
 
-                  {/* Generated Title and Description */}
-                  <div className="space-y-3">
+                  {/* Editable Title and Description */}
+                  <div className="space-y-4">
                     <div>
-                      <h4 className="font-semibold text-slate-900">{listingData.title}</h4>
-                      <p className="text-sm text-slate-600 mt-1">{listingData.category}</p>
+                      <Label htmlFor="edit-title" className="text-sm font-medium text-slate-700">Title</Label>
+                      <Input 
+                        id="edit-title"
+                        value={editableTitle}
+                        onChange={(e) => setEditableTitle(e.target.value)}
+                        className="mt-1 font-semibold"
+                        placeholder="Enter listing title..."
+                      />
+                      <p className="text-xs text-slate-500 mt-1">Category: {listingData.category}</p>
                     </div>
                     
                     <div>
-                      <p className="text-sm text-slate-700 leading-relaxed">
-                        {listingData.description}
-                      </p>
+                      <Label htmlFor="edit-description" className="text-sm font-medium text-slate-700">Description</Label>
+                      <Textarea 
+                        id="edit-description"
+                        value={editableDescription}
+                        onChange={(e) => setEditableDescription(e.target.value)}
+                        className="mt-1"
+                        placeholder="Enter product description..."
+                        rows={4}
+                      />
                     </div>
+                  </div>
 
-                    {/* Price Display */}
-                    <div className="bg-slate-50 rounded-lg p-4">
+                    {/* AI Price Recommendations */}
+                    <div className="bg-gradient-to-r from-purple-50 to-blue-50 rounded-lg p-4">
+                      <h4 className="font-semibold text-slate-900 mb-3 flex items-center gap-2">
+                        <Zap className="w-4 h-4 text-purple-600" />
+                        AI Price Recommendations
+                      </h4>
+                      
+                      <div className="grid grid-cols-3 gap-2 mb-4">
+                        {/* Quick Sale */}
+                        <button
+                          onClick={() => {
+                            setSelectedPrice(listingData.pricing.quickPrice);
+                            setSelectedPriceType('quick');
+                          }}
+                          className={`p-3 rounded-lg text-center transition-all ${
+                            selectedPriceType === 'quick' 
+                              ? 'bg-red-100 border-2 border-red-300 shadow-md' 
+                              : 'bg-white border border-slate-200 hover:bg-red-50'
+                          }`}
+                        >
+                          <div className="text-lg font-bold text-slate-900">₹{listingData.pricing.quickPrice?.toLocaleString()}</div>
+                          <div className="text-xs text-slate-600">Quick Sale</div>
+                          <div className="text-xs text-red-600 font-medium">Fast Cash</div>
+                        </button>
+
+                        {/* Balanced */}
+                        <button
+                          onClick={() => {
+                            setSelectedPrice(listingData.pricing.medianPrice);
+                            setSelectedPriceType('balanced');
+                          }}
+                          className={`p-3 rounded-lg text-center transition-all ${
+                            selectedPriceType === 'balanced' 
+                              ? 'bg-blue-100 border-2 border-blue-300 shadow-md' 
+                              : 'bg-white border border-slate-200 hover:bg-blue-50'
+                          }`}
+                        >
+                          <div className="text-lg font-bold text-slate-900">₹{listingData.pricing.medianPrice?.toLocaleString()}</div>
+                          <div className="text-xs text-slate-600">Balanced</div>
+                          <div className="text-xs text-blue-600 font-medium">Market Rate</div>
+                        </button>
+
+                        {/* Maximum */}
+                        <button
+                          onClick={() => {
+                            setSelectedPrice(listingData.pricing.maxPrice);
+                            setSelectedPriceType('max');
+                          }}
+                          className={`p-3 rounded-lg text-center transition-all ${
+                            selectedPriceType === 'max' 
+                              ? 'bg-green-100 border-2 border-green-300 shadow-md' 
+                              : 'bg-white border border-slate-200 hover:bg-green-50'
+                          }`}
+                        >
+                          <div className="text-lg font-bold text-slate-900">₹{listingData.pricing.maxPrice?.toLocaleString()}</div>
+                          <div className="text-xs text-slate-600">Maximum</div>
+                          <div className="text-xs text-green-600 font-medium">Best Value</div>
+                        </button>
+                      </div>
+
                       <div className="text-center">
                         <div className="text-2xl font-bold text-slate-900">
-                          ₹{selectedPrice.toLocaleString()}
+                          Selected: ₹{selectedPrice.toLocaleString()}
                         </div>
                         <p className="text-sm text-slate-600">
-                          {selectedPriceType === 'quick' && 'Quick Sale Price'}
-                          {selectedPriceType === 'balanced' && 'Balanced Price'}
-                          {selectedPriceType === 'max' && 'Maximum Price'}
+                          {selectedPriceType === 'quick' && 'Quick Sale - Sell faster with competitive pricing'}
+                          {selectedPriceType === 'balanced' && 'Balanced - Fair market price for steady sales'}
+                          {selectedPriceType === 'max' && 'Maximum - Get the best possible value'}
                         </p>
                       </div>
                     </div>
-                  </div>
 
                   {/* Action Buttons */}
                   <div className="flex space-x-3">
