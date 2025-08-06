@@ -8,7 +8,9 @@ import Landing from "@/pages/landing";
 import Home from "@/pages/home";
 import { EnhancePage } from "@/pages/enhance";
 import AdminPage from "@/pages/admin";
+import AdminDashboard from "@/pages/AdminDashboard";
 import AdminLogin from "@/pages/admin-login";
+import Messages from "@/pages/Messages";
 
 import { useAuth } from "@/hooks/useAuth";
 
@@ -26,7 +28,8 @@ function Router() {
         <>
           <Route path="/" component={Home} />
           <Route path="/enhance" component={EnhancePage} />
-          <Route path="/admin" component={AdminPage} />
+          <Route path="/messages" component={Messages} />
+          <Route path="/admin" component={AdminDashboard} />
           <Route path="/admin-login" component={AdminLogin} />
         </>
       )}

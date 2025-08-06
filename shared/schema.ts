@@ -122,9 +122,41 @@ export const listingCreationLogs = pgTable("listing_creation_logs", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Messages table for admin-user communication
+export const messages = pgTable("messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  listingId: varchar("listing_id").references(() => listings.id), // Optional - link to specific listing
+  fromUserId: varchar("from_user_id").notNull().references(() => users.id), // Admin or user
+  toUserId: varchar("to_user_id").notNull().references(() => users.id), // Admin or user
+  subject: varchar("subject", { length: 255 }),
+  message: text("message").notNull(),
+  messageType: varchar("message_type", { length: 50 }).default("general"), // 'sale_success', 'info_request', 'general'
+  isRead: boolean("is_read").default(false),
+  isSystemMessage: boolean("is_system_message").default(false), // Messages that appear to come from the website
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Marketplace posting status tracking
+export const marketplacePostings = pgTable("marketplace_postings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  listingId: varchar("listing_id").notNull().references(() => listings.id),
+  marketplace: varchar("marketplace", { length: 20 }).notNull(), // 'olx', 'quikr', 'facebook'
+  status: varchar("status", { length: 20 }).default("pending"), // 'pending', 'posted', 'failed', 'removed'
+  postingUrl: varchar("posting_url"),
+  postedByAdminId: varchar("posted_by_admin_id").references(() => users.id),
+  failureReason: text("failure_reason"),
+  attemptCount: integer("attempt_count").default(0),
+  lastAttemptAt: timestamp("last_attempt_at"),
+  postedAt: timestamp("posted_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   listings: many(listings),
+  sentMessages: many(messages, { relationName: "sentMessages" }),
+  receivedMessages: many(messages, { relationName: "receivedMessages" }),
 }));
 
 export const listingsRelations = relations(listings, ({ one, many }) => ({
@@ -133,6 +165,8 @@ export const listingsRelations = relations(listings, ({ one, many }) => ({
     references: [users.id],
   }),
   titleSuggestions: many(titleSuggestions),
+  messages: many(messages),
+  marketplacePostings: many(marketplacePostings),
 }));
 
 export const titleSuggestionsRelations = relations(titleSuggestions, ({ one }) => ({
@@ -153,6 +187,34 @@ export const listingCreationLogsRelations = relations(listingCreationLogs, ({ on
   }),
 }));
 
+export const messagesRelations = relations(messages, ({ one }) => ({
+  listing: one(listings, {
+    fields: [messages.listingId],
+    references: [listings.id],
+  }),
+  fromUser: one(users, {
+    fields: [messages.fromUserId],
+    references: [users.id],
+    relationName: "sentMessages",
+  }),
+  toUser: one(users, {
+    fields: [messages.toUserId],
+    references: [users.id],
+    relationName: "receivedMessages",
+  }),
+}));
+
+export const marketplacePostingsRelations = relations(marketplacePostings, ({ one }) => ({
+  listing: one(listings, {
+    fields: [marketplacePostings.listingId],
+    references: [listings.id],
+  }),
+  postedByAdmin: one(users, {
+    fields: [marketplacePostings.postedByAdminId],
+    references: [users.id],
+  }),
+}));
+
 // Insert schemas
 export const insertListingSchema = createInsertSchema(listings).omit({
   id: true,
@@ -167,6 +229,17 @@ export const insertTitleSuggestionSchema = createInsertSchema(titleSuggestions).
 export const insertListingCreationLogSchema = createInsertSchema(listingCreationLogs).omit({
   id: true,
   createdAt: true,
+});
+
+export const insertMessageSchema = createInsertSchema(messages).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertMarketplacePostingSchema = createInsertSchema(marketplacePostings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
 });
 
 // Types
@@ -202,10 +275,26 @@ export type InsertTitleSuggestion = z.infer<typeof insertTitleSuggestionSchema>;
 export type TitleSuggestion = typeof titleSuggestions.$inferSelect;
 export type InsertListingCreationLog = z.infer<typeof insertListingCreationLogSchema>;
 export type ListingCreationLog = typeof listingCreationLogs.$inferSelect;
+export type InsertMessage = z.infer<typeof insertMessageSchema>;
+export type Message = typeof messages.$inferSelect;
+export type InsertMarketplacePosting = z.infer<typeof insertMarketplacePostingSchema>;
+export type MarketplacePosting = typeof marketplacePostings.$inferSelect;
 
 // Extended types for API responses
 export type ListingWithSuggestions = Listing & {
   titleSuggestions: TitleSuggestion[];
+};
+
+export type ListingWithDetails = Listing & {
+  titleSuggestions: TitleSuggestion[];
+  marketplacePostings: MarketplacePosting[];
+  user: User;
+};
+
+export type MessageWithUsers = Message & {
+  fromUser: User;
+  toUser: User;
+  listing?: Listing;
 };
 
 export type AutoCopy = {

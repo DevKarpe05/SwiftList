@@ -1421,6 +1421,229 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Message API routes
+  app.get('/api/messages', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const messages = await storage.getMessagesByUserId(userId);
+      res.json(messages);
+    } catch (error) {
+      console.error("Get messages error:", error);
+      res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+
+  app.get('/api/messages/conversation/:userId', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const otherUserId = req.params.userId;
+      const messages = await storage.getMessagesBetweenUsers(userId, otherUserId);
+      res.json(messages);
+    } catch (error) {
+      console.error("Get conversation error:", error);
+      res.status(500).json({ message: "Failed to fetch conversation" });
+    }
+  });
+
+  app.post('/api/messages', isAuthenticated, async (req: any, res) => {
+    try {
+      const messageData = {
+        fromUserId: req.user.id,
+        toUserId: req.body.toUserId,
+        subject: req.body.subject || null,
+        message: req.body.message,
+        listingId: req.body.listingId || null,
+        messageType: req.body.messageType || 'general',
+        isSystemMessage: false,
+      };
+
+      const newMessage = await storage.createMessage(messageData);
+      res.json(newMessage);
+    } catch (error) {
+      console.error("Create message error:", error);
+      res.status(500).json({ message: "Failed to send message" });
+    }
+  });
+
+  app.patch('/api/messages/:id/read', isAuthenticated, async (req: any, res) => {
+    try {
+      await storage.markMessageAsRead(req.params.id);
+      res.json({ message: "Message marked as read" });
+    } catch (error) {
+      console.error("Mark message read error:", error);
+      res.status(500).json({ message: "Failed to mark message as read" });
+    }
+  });
+
+  app.get('/api/messages/unread-count', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const count = await storage.getUnreadMessagesCount(userId);
+      res.json({ count });
+    } catch (error) {
+      console.error("Get unread count error:", error);
+      res.status(500).json({ message: "Failed to get unread count" });
+    }
+  });
+
+  // Admin messaging routes
+  app.post('/api/admin/messages', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const messageData = {
+        fromUserId: req.user.id, // Admin user ID
+        toUserId: req.body.toUserId,
+        subject: req.body.subject || 'Update from FlipBot',
+        message: req.body.message,
+        listingId: req.body.listingId || null,
+        messageType: req.body.messageType || 'general',
+        isSystemMessage: req.body.isSystemMessage || true, // Messages appear to come from the website
+      };
+
+      const newMessage = await storage.createMessage(messageData);
+      res.json(newMessage);
+    } catch (error) {
+      console.error("Admin send message error:", error);
+      res.status(500).json({ message: "Failed to send admin message" });
+    }
+  });
+
+  // Admin users endpoint 
+  app.get('/api/admin/users', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      res.json(users);
+    } catch (error) {
+      console.error("Admin get users error:", error);
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
+  // Admin marketplace posting management routes
+  app.get('/api/admin/listings', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const listings = await storage.getAllListingsWithDetails();
+      res.json(listings);
+    } catch (error) {
+      console.error("Admin get listings error:", error);
+      res.status(500).json({ message: "Failed to fetch listings" });
+    }
+  });
+
+  app.get('/api/admin/listings/:id', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const listing = await storage.getListingWithDetails(req.params.id);
+      if (!listing) {
+        return res.status(404).json({ message: "Listing not found" });
+      }
+      res.json(listing);
+    } catch (error) {
+      console.error("Admin get listing error:", error);
+      res.status(500).json({ message: "Failed to fetch listing" });
+    }
+  });
+
+  app.post('/api/admin/marketplace-postings/:listingId/:marketplace/posted', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { listingId, marketplace } = req.params;
+      const { postingUrl } = req.body;
+      const adminId = req.user.id;
+
+      if (!['olx', 'quikr', 'facebook'].includes(marketplace)) {
+        return res.status(400).json({ message: "Invalid marketplace" });
+      }
+
+      await storage.updateMarketplacePostingStatus(
+        listingId,
+        marketplace as 'olx' | 'quikr' | 'facebook',
+        'posted',
+        adminId,
+        postingUrl
+      );
+
+      // Send system message to user
+      const listing = await storage.getListingWithDetails(listingId);
+      if (listing) {
+        await storage.createMessage({
+          fromUserId: adminId,
+          toUserId: listing.userId,
+          subject: `Your listing has been posted on ${marketplace.toUpperCase()}`,
+          message: `Great news! Your item "${listing.title}" has been successfully posted on ${marketplace.toUpperCase()}. ${postingUrl ? `You can view it here: ${postingUrl}` : 'It should be visible on the platform shortly.'}`,
+          listingId: listingId,
+          messageType: 'sale_success',
+          isSystemMessage: true,
+        });
+      }
+
+      res.json({ message: `${marketplace} posting marked as posted` });
+    } catch (error) {
+      console.error(`Admin mark ${req.params.marketplace} posted error:`, error);
+      res.status(500).json({ message: `Failed to mark ${req.params.marketplace} as posted` });
+    }
+  });
+
+  app.post('/api/admin/marketplace-postings/:listingId/:marketplace/failed', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { listingId, marketplace } = req.params;
+      const { failureReason } = req.body;
+      const adminId = req.user.id;
+
+      if (!['olx', 'quikr', 'facebook'].includes(marketplace)) {
+        return res.status(400).json({ message: "Invalid marketplace" });
+      }
+
+      await storage.updateMarketplacePostingStatus(
+        listingId,
+        marketplace as 'olx' | 'quikr' | 'facebook',
+        'failed',
+        adminId,
+        undefined,
+        failureReason
+      );
+
+      // Send system message to user asking for more details if needed
+      const listing = await storage.getListingWithDetails(listingId);
+      if (listing) {
+        await storage.createMessage({
+          fromUserId: adminId,
+          toUserId: listing.userId,
+          subject: `We need more details for your ${marketplace.toUpperCase()} listing`,
+          message: `We encountered an issue while posting your item "${listing.title}" on ${marketplace.toUpperCase()}. ${failureReason || 'Could you please provide some additional details to help us complete the listing?'}`,
+          listingId: listingId,
+          messageType: 'info_request',
+          isSystemMessage: true,
+        });
+      }
+
+      res.json({ message: `${marketplace} posting marked as failed` });
+    } catch (error) {
+      console.error(`Admin mark ${req.params.marketplace} failed error:`, error);
+      res.status(500).json({ message: `Failed to mark ${req.params.marketplace} as failed` });
+    }
+  });
+
+  app.post('/api/admin/marketplace-postings/:listingId/:marketplace/pending', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { listingId, marketplace } = req.params;
+      const adminId = req.user.id;
+
+      if (!['olx', 'quikr', 'facebook'].includes(marketplace)) {
+        return res.status(400).json({ message: "Invalid marketplace" });
+      }
+
+      await storage.updateMarketplacePostingStatus(
+        listingId,
+        marketplace as 'olx' | 'quikr' | 'facebook',
+        'pending',
+        adminId
+      );
+
+      res.json({ message: `${marketplace} posting marked as pending` });
+    } catch (error) {
+      console.error(`Admin mark ${req.params.marketplace} pending error:`, error);
+      res.status(500).json({ message: `Failed to mark ${req.params.marketplace} as pending` });
+    }
+  });
+
   // Add testing routes for real-world validation
   try {
     const { testingRoutes } = await import("./routes/testing");

@@ -3,17 +3,25 @@ import {
   listings,
   titleSuggestions,
   listingCreationLogs,
+  messages,
+  marketplacePostings,
   type User,
   type InsertUser,
   type UpsertUser,
   type Listing,
   type InsertListing,
   type ListingWithSuggestions,
+  type ListingWithDetails,
   type InsertTitleSuggestion,
   type InsertListingCreationLog,
   type ListingCreationLog,
+  type InsertMessage,
+  type Message,
+  type MessageWithUsers,
+  type InsertMarketplacePosting,
+  type MarketplacePosting,
 } from "@shared/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and, or } from "drizzle-orm";
 
 // Import db with error handling
 let db: any = null;
@@ -44,20 +52,44 @@ export interface IStorage {
   // User operations
   getUser(id: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
+  getAllUsers(): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
   upsertUser(user: UpsertUser): Promise<User>;
+  updateUser(userId: string, updateData: Partial<InsertUser>): Promise<User>;
   
   // Listing operations
   createListing(listing: InsertListing): Promise<Listing>;
   getListingsByUserId(userId: string): Promise<ListingWithSuggestions[]>;
   getListing(id: string): Promise<ListingWithSuggestions | undefined>;
+  getListingWithDetails(id: string): Promise<ListingWithDetails | undefined>;
   updateListing(id: string, updates: Partial<InsertListing>): Promise<Listing>;
   deleteListing(id: string): Promise<void>;
+  getAllListingsWithDetails(): Promise<ListingWithDetails[]>;
   
   // Title suggestion operations
   createTitleSuggestions(suggestions: InsertTitleSuggestion[]): Promise<void>;
   
-  // Marketplace operations
+  // Message operations
+  createMessage(message: InsertMessage): Promise<Message>;
+  getMessagesByUserId(userId: string): Promise<MessageWithUsers[]>;
+  getMessagesBetweenUsers(userId1: string, userId2: string): Promise<MessageWithUsers[]>;
+  markMessageAsRead(messageId: string): Promise<void>;
+  getUnreadMessagesCount(userId: string): Promise<number>;
+  
+  // Marketplace posting operations
+  createMarketplacePosting(posting: InsertMarketplacePosting): Promise<MarketplacePosting>;
+  updateMarketplacePosting(postingId: string, updates: Partial<InsertMarketplacePosting>): Promise<MarketplacePosting>;
+  getMarketplacePostingsByListing(listingId: string): Promise<MarketplacePosting[]>;
+  updateMarketplacePostingStatus(
+    listingId: string,
+    marketplace: 'olx' | 'quikr' | 'facebook',
+    status: 'pending' | 'posted' | 'failed' | 'removed',
+    adminId?: string,
+    postingUrl?: string,
+    failureReason?: string
+  ): Promise<void>;
+  
+  // Legacy marketplace operations (for backward compatibility)
   updateListingStatus(
     listingId: string, 
     platform: 'olx' | 'quikr' | 'facebook', 
@@ -111,6 +143,21 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error("Database error in getUserByEmail:", error);
       return undefined;
+    }
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    if (!db || !dbConnected) {
+      console.warn("Database not available for getAllUsers");
+      return [];
+    }
+    
+    try {
+      const allUsers = await db.select().from(users).orderBy(users.createdAt);
+      return allUsers;
+    } catch (error) {
+      console.error("Database error in getAllUsers:", error);
+      return [];
     }
   }
 
@@ -186,7 +233,20 @@ export class DatabaseStorage implements IStorage {
       console.warn("Database not available, using in-memory storage");
       const newListing: Listing = {
         id: `temp-${Date.now()}`,
-        ...listing,
+        userId: listing.userId,
+        title: listing.title,
+        description: listing.description,
+        price: listing.price,
+        imageUrl: listing.imageUrl,
+        additionalImages: listing.additionalImages || [],
+        category: listing.category || null,
+        condition: listing.condition || null,
+        brand: listing.brand || null,
+        model: listing.model || null,
+        pricingStrategy: listing.pricingStrategy || null,
+        medianPrice: listing.medianPrice || null,
+        quickPrice: listing.quickPrice || null,
+        maxPrice: listing.maxPrice || null,
         createdAt: new Date(),
         updatedAt: new Date(),
         isVerified: false,
@@ -207,8 +267,7 @@ export class DatabaseStorage implements IStorage {
         facebookAttempts: 0,
         olxLastAttempt: null,
         quikrLastAttempt: null,
-        facebookLastAttempt: null,
-        additionalImages: []
+        facebookLastAttempt: null
       };
       inMemoryStorage.listings.set(newListing.id, newListing);
       return newListing;
@@ -709,6 +768,325 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error("Database error in getAllListingCreationLogs:", error);
       return [];
+    }
+  }
+
+  // New listing methods
+  async getListingWithDetails(id: string): Promise<ListingWithDetails | undefined> {
+    if (!db || !dbConnected) {
+      console.warn("Database not available for getListingWithDetails:", id);
+      return undefined;
+    }
+    
+    try {
+      const [listing] = await db
+        .select()
+        .from(listings)
+        .innerJoin(users, eq(listings.userId, users.id))
+        .where(eq(listings.id, id));
+      
+      if (!listing) return undefined;
+      
+      const suggestions = await db
+        .select()
+        .from(titleSuggestions)
+        .where(eq(titleSuggestions.listingId, id));
+      
+      const postings = await db
+        .select()
+        .from(marketplacePostings)
+        .where(eq(marketplacePostings.listingId, id));
+      
+      return {
+        ...listing.listings,
+        titleSuggestions: suggestions,
+        marketplacePostings: postings,
+        user: listing.users,
+      };
+    } catch (error) {
+      console.error("Database error in getListingWithDetails:", error);
+      return undefined;
+    }
+  }
+
+  async getAllListingsWithDetails(): Promise<ListingWithDetails[]> {
+    if (!db || !dbConnected) {
+      console.warn("Database not available for getAllListingsWithDetails");
+      return [];
+    }
+    
+    try {
+      const allListings = await db
+        .select()
+        .from(listings)
+        .innerJoin(users, eq(listings.userId, users.id))
+        .orderBy(desc(listings.createdAt));
+      
+      const listingsWithDetails: ListingWithDetails[] = [];
+      
+      for (const listing of allListings) {
+        const suggestions = await db
+          .select()
+          .from(titleSuggestions)
+          .where(eq(titleSuggestions.listingId, listing.listings.id));
+        
+        const postings = await db
+          .select()
+          .from(marketplacePostings)
+          .where(eq(marketplacePostings.listingId, listing.listings.id));
+        
+        listingsWithDetails.push({
+          ...listing.listings,
+          titleSuggestions: suggestions,
+          marketplacePostings: postings,
+          user: listing.users,
+        });
+      }
+      
+      return listingsWithDetails;
+    } catch (error) {
+      console.error("Database error in getAllListingsWithDetails:", error);
+      return [];
+    }
+  }
+
+  // Message operations
+  async createMessage(message: InsertMessage): Promise<Message> {
+    if (!db || !dbConnected) {
+      throw new Error("Database not available for message creation");
+    }
+    
+    try {
+      const [newMessage] = await db
+        .insert(messages)
+        .values(message)
+        .returning();
+      return newMessage;
+    } catch (error) {
+      console.error("Database error in createMessage:", error);
+      throw error;
+    }
+  }
+
+  async getMessagesByUserId(userId: string): Promise<MessageWithUsers[]> {
+    if (!db || !dbConnected) {
+      console.warn("Database not available for getMessagesByUserId");
+      return [];
+    }
+    
+    try {
+      const userMessages = await db
+        .select()
+        .from(messages)
+        .leftJoin(listings, eq(messages.listingId, listings.id))
+        .innerJoin(users, or(eq(messages.fromUserId, users.id), eq(messages.toUserId, users.id)))
+        .where(or(eq(messages.fromUserId, userId), eq(messages.toUserId, userId)))
+        .orderBy(desc(messages.createdAt));
+      
+      const messagesWithUsers: MessageWithUsers[] = [];
+      
+      for (const messageRow of userMessages) {
+        // Get both fromUser and toUser details
+        const [fromUser] = await db.select().from(users).where(eq(users.id, messageRow.messages.fromUserId));
+        const [toUser] = await db.select().from(users).where(eq(users.id, messageRow.messages.toUserId));
+        
+        messagesWithUsers.push({
+          ...messageRow.messages,
+          fromUser,
+          toUser,
+          listing: messageRow.listings || undefined,
+        });
+      }
+      
+      return messagesWithUsers;
+    } catch (error) {
+      console.error("Database error in getMessagesByUserId:", error);
+      return [];
+    }
+  }
+
+  async getMessagesBetweenUsers(userId1: string, userId2: string): Promise<MessageWithUsers[]> {
+    if (!db || !dbConnected) {
+      console.warn("Database not available for getMessagesBetweenUsers");
+      return [];
+    }
+    
+    try {
+      const conversationMessages = await db
+        .select()
+        .from(messages)
+        .leftJoin(listings, eq(messages.listingId, listings.id))
+        .where(
+          or(
+            and(eq(messages.fromUserId, userId1), eq(messages.toUserId, userId2)),
+            and(eq(messages.fromUserId, userId2), eq(messages.toUserId, userId1))
+          )
+        )
+        .orderBy(messages.createdAt);
+      
+      const messagesWithUsers: MessageWithUsers[] = [];
+      
+      for (const messageRow of conversationMessages) {
+        const [fromUser] = await db.select().from(users).where(eq(users.id, messageRow.messages.fromUserId));
+        const [toUser] = await db.select().from(users).where(eq(users.id, messageRow.messages.toUserId));
+        
+        messagesWithUsers.push({
+          ...messageRow.messages,
+          fromUser,
+          toUser,
+          listing: messageRow.listings || undefined,
+        });
+      }
+      
+      return messagesWithUsers;
+    } catch (error) {
+      console.error("Database error in getMessagesBetweenUsers:", error);
+      return [];
+    }
+  }
+
+  async markMessageAsRead(messageId: string): Promise<void> {
+    if (!db || !dbConnected) {
+      console.warn("Database not available for markMessageAsRead");
+      return;
+    }
+    
+    try {
+      await db
+        .update(messages)
+        .set({ isRead: true })
+        .where(eq(messages.id, messageId));
+    } catch (error) {
+      console.error("Database error in markMessageAsRead:", error);
+    }
+  }
+
+  async getUnreadMessagesCount(userId: string): Promise<number> {
+    if (!db || !dbConnected) {
+      console.warn("Database not available for getUnreadMessagesCount");
+      return 0;
+    }
+    
+    try {
+      const unreadMessages = await db
+        .select()
+        .from(messages)
+        .where(and(eq(messages.toUserId, userId), eq(messages.isRead, false)));
+      
+      return unreadMessages.length;
+    } catch (error) {
+      console.error("Database error in getUnreadMessagesCount:", error);
+      return 0;
+    }
+  }
+
+  // Marketplace posting operations
+  async createMarketplacePosting(posting: InsertMarketplacePosting): Promise<MarketplacePosting> {
+    if (!db || !dbConnected) {
+      throw new Error("Database not available for marketplace posting creation");
+    }
+    
+    try {
+      const [newPosting] = await db
+        .insert(marketplacePostings)
+        .values(posting)
+        .returning();
+      return newPosting;
+    } catch (error) {
+      console.error("Database error in createMarketplacePosting:", error);
+      throw error;
+    }
+  }
+
+  async updateMarketplacePosting(postingId: string, updates: Partial<InsertMarketplacePosting>): Promise<MarketplacePosting> {
+    if (!db || !dbConnected) {
+      throw new Error("Database not available for marketplace posting update");
+    }
+    
+    try {
+      const [updatedPosting] = await db
+        .update(marketplacePostings)
+        .set({ ...updates, updatedAt: new Date() })
+        .where(eq(marketplacePostings.id, postingId))
+        .returning();
+      return updatedPosting;
+    } catch (error) {
+      console.error("Database error in updateMarketplacePosting:", error);
+      throw error;
+    }
+  }
+
+  async getMarketplacePostingsByListing(listingId: string): Promise<MarketplacePosting[]> {
+    if (!db || !dbConnected) {
+      console.warn("Database not available for getMarketplacePostingsByListing");
+      return [];
+    }
+    
+    try {
+      const postings = await db
+        .select()
+        .from(marketplacePostings)
+        .where(eq(marketplacePostings.listingId, listingId));
+      
+      return postings;
+    } catch (error) {
+      console.error("Database error in getMarketplacePostingsByListing:", error);
+      return [];
+    }
+  }
+
+  async updateMarketplacePostingStatus(
+    listingId: string,
+    marketplace: 'olx' | 'quikr' | 'facebook',
+    status: 'pending' | 'posted' | 'failed' | 'removed',
+    adminId?: string,
+    postingUrl?: string,
+    failureReason?: string
+  ): Promise<void> {
+    if (!db || !dbConnected) {
+      console.warn("Database not available for updateMarketplacePostingStatus");
+      return;
+    }
+    
+    try {
+      // Find existing posting or create new one
+      const [existingPosting] = await db
+        .select()
+        .from(marketplacePostings)
+        .where(
+          and(
+            eq(marketplacePostings.listingId, listingId),
+            eq(marketplacePostings.marketplace, marketplace)
+          )
+        );
+      
+      const updateData = {
+        status,
+        updatedAt: new Date(),
+        ...(adminId && { postedByAdminId: adminId }),
+        ...(postingUrl && { postingUrl }),
+        ...(failureReason && { failureReason }),
+        ...(status === 'posted' && { postedAt: new Date() }),
+        attemptCount: existingPosting ? existingPosting.attemptCount + 1 : 1,
+        lastAttemptAt: new Date(),
+      };
+      
+      if (existingPosting) {
+        await db
+          .update(marketplacePostings)
+          .set(updateData)
+          .where(eq(marketplacePostings.id, existingPosting.id));
+      } else {
+        await db
+          .insert(marketplacePostings)
+          .values({
+            listingId,
+            marketplace,
+            ...updateData,
+          });
+      }
+    } catch (error) {
+      console.error("Database error in updateMarketplacePostingStatus:", error);
     }
   }
 }

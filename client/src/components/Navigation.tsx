@@ -1,9 +1,19 @@
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/useAuth";
-import { Sparkles, LogOut } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Sparkles, LogOut, MessageCircle } from "lucide-react";
+import { Link, useLocation } from "wouter";
 
 export default function Navigation() {
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const [location] = useLocation();
+
+  const { data: unreadCount } = useQuery<{ count: number }>({
+    queryKey: ['/api/messages/unread-count'],
+    enabled: isAuthenticated,
+    refetchInterval: 30000, // Refetch every 30 seconds
+  });
 
   const handleLogout = () => {
     window.location.href = "/api/auth/logout";
@@ -34,6 +44,19 @@ export default function Navigation() {
                 <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">AI</span>
                 Enhance Images
               </a>
+              <Link href="/messages">
+                <a className={`text-slate-700 hover:text-purple-600 transition-colors font-medium flex items-center gap-2 ${
+                  location === '/messages' ? 'text-purple-600' : ''
+                }`}>
+                  <MessageCircle className="w-4 h-4" />
+                  Messages
+                  {unreadCount && unreadCount.count > 0 && (
+                    <Badge variant="destructive" className="px-1.5 py-0 text-xs h-5 min-w-5 rounded-full">
+                      {unreadCount.count}
+                    </Badge>
+                  )}
+                </a>
+              </Link>
               <a 
                 href="#dashboard-section" 
                 className="text-slate-700 hover:text-purple-600 transition-colors font-medium"

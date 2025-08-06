@@ -4,6 +4,9 @@
 FlipBot is a full-stack web application designed to optimize marketplace listings by leveraging AI to analyze product images. It generates compelling titles, descriptions, and pricing suggestions for platforms like OLX and Quikr, streamlining the listing process for users. The project aims to provide a smart, efficient tool for individuals and businesses to maximize their selling potential on online marketplaces.
 
 ## Recent Changes (August 2025)
+- **Admin Messaging System**: Implemented comprehensive messaging system allowing admins to communicate with users about listing status, sale success notifications, and requests for additional details
+- **Marketplace Posting Management**: Added admin dashboard functionality to manually control marketplace posting status (pending → listed) with individual platform management for OLX, Quikr, and Facebook Marketplace
+- **Manual Posting Workflow**: Implemented controlled posting workflow where listings show "pending" by default until admins confirm successful posting, providing better quality control
 - **Admin Authentication System**: Implemented secure admin-only access to listing management dashboard with separate login flow and protected routes
 - **User Interface Security**: Removed admin links from regular user navigation and added admin login to homepage footer
 - **Database Security**: Added isAdmin field to users table with proper authentication middleware to protect admin endpoints
@@ -39,8 +42,10 @@ User Experience: Users should believe listings are automatically posted to all p
 
 ### Database Design
 - **Primary Database**: PostgreSQL
-- **Key Tables**: `users`, `listings`, `title_suggestions`, `sessions`
+- **Key Tables**: `users`, `listings`, `title_suggestions`, `sessions`, `messages`, `marketplace_postings`, `listing_creation_logs`
 - **Platform Support**: Full database support for OLX, Quikr, and Facebook Marketplace with individual status tracking, URLs, failure codes, and attempt counters
+- **Messaging System**: Comprehensive messaging table with support for system messages, admin communications, and user-to-user messaging
+- **Marketplace Management**: Dedicated table for tracking posting status across platforms with admin control and audit trail
 
 ### Key Components
 - **Authentication System**: Google OAuth with PostgreSQL-backed sessions using Passport.js.
