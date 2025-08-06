@@ -15,10 +15,13 @@ export default function ListingsDashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const { data: listings, isLoading } = useQuery<ListingWithSuggestions[]>({
+  const { data: allListings, isLoading } = useQuery<ListingWithSuggestions[]>({
     queryKey: ['/api/listings'],
     retry: false,
   });
+
+  // Filter out sold listings for user dashboard
+  const listings = allListings?.filter(listing => !listing.isSold) || [];
 
   const retryMutation = useMutation({
     mutationFn: async ({ listingId, platform }: { listingId: string; platform: string }) => {
@@ -246,7 +249,7 @@ export default function ListingsDashboard() {
                               size="sm"
                               variant="ghost"
                               className="h-6 px-2 text-xs"
-                              onClick={() => window.open(listing.olxUrl, '_blank')}
+                              onClick={() => listing.olxUrl && window.open(listing.olxUrl, '_blank')}
                             >
                               <ExternalLink className="w-3 h-3" />
                             </Button>
@@ -261,7 +264,7 @@ export default function ListingsDashboard() {
                               size="sm"
                               variant="ghost"
                               className="h-6 px-2 text-xs"
-                              onClick={() => window.open(listing.quikrUrl, '_blank')}
+                              onClick={() => listing.quikrUrl && window.open(listing.quikrUrl, '_blank')}
                             >
                               <ExternalLink className="w-3 h-3" />
                             </Button>
@@ -276,7 +279,7 @@ export default function ListingsDashboard() {
                               size="sm"
                               variant="ghost"
                               className="h-6 px-2 text-xs"
-                              onClick={() => window.open(listing.facebookUrl, '_blank')}
+                              onClick={() => listing.facebookUrl && window.open(listing.facebookUrl, '_blank')}
                             >
                               <ExternalLink className="w-3 h-3" />
                             </Button>

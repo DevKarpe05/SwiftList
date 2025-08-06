@@ -264,7 +264,7 @@ export class DatabaseStorage implements IStorage {
     if (!db || !dbConnected) {
       console.warn("Database not available, using in-memory storage for user:", userId);
       const userListings = Array.from(inMemoryStorage.listings.values())
-        .filter(listing => listing.userId === userId)
+        .filter(listing => listing.userId === userId && !listing.isSold)
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
       
       return userListings.map(listing => ({
@@ -328,7 +328,7 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error("Database error in getListingsByUserId, using in-memory fallback:", error);
       const userListings = Array.from(inMemoryStorage.listings.values())
-        .filter(listing => listing.userId === userId)
+        .filter(listing => listing.userId === userId && !listing.isSold)
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
       
       return userListings.map(listing => ({
