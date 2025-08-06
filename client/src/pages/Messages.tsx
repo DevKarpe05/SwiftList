@@ -168,8 +168,16 @@ export default function Messages() {
     );
   }
 
-  const unreadMessages = messages.filter(msg => !msg.isRead);
-  const readMessages = messages.filter(msg => msg.isRead);
+  // Deduplicate messages by ID first, then filter
+  const uniqueMessages = messages.reduce((acc: Message[], message) => {
+    if (!acc.find(m => m.id === message.id)) {
+      acc.push(message);
+    }
+    return acc;
+  }, []);
+  
+  const unreadMessages = uniqueMessages.filter(msg => !msg.isRead);
+  const readMessages = uniqueMessages.filter(msg => msg.isRead);
 
   return (
     <div className="container mx-auto py-8 max-w-4xl">
@@ -212,7 +220,7 @@ export default function Messages() {
                         </div>
                         {unreadMessages.map((message) => (
                           <div
-                            key={message.id}
+                            key={`unread-${message.id}`}
                             className={`p-4 border-b cursor-pointer hover:bg-gray-50 transition-colors ${
                               selectedMessageId === message.id ? 'bg-blue-50 border-l-4 border-l-blue-500' : ''
                             }`}
@@ -260,7 +268,7 @@ export default function Messages() {
                         </div>
                         {readMessages.map((message) => (
                           <div
-                            key={message.id}
+                            key={`read-${message.id}`}
                             className={`p-4 border-b cursor-pointer hover:bg-gray-50 transition-colors opacity-75 ${
                               selectedMessageId === message.id ? 'bg-blue-50 border-l-4 border-l-blue-500' : ''
                             }`}
