@@ -25,6 +25,7 @@ function Router() {
         <>
           <Route path="/" component={Home} />
           <Route path="/admin" component={AdminDashboard} />
+          <Route path="/admin-dashboard" component={AdminDashboard} />
           <Route path="/admin-login" component={AdminLogin} />
         </>
       )}

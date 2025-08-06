@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { Form, FormControl, FormField, FormItem, FormLabel } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
 import { useForm } from 'react-hook-form';
@@ -28,7 +29,12 @@ import {
   Image as ImageIcon,
   Send,
   Eye,
-  Settings
+  Settings,
+  ChevronDown,
+  CircleCheck,
+  CircleX,
+  RotateCcw,
+  UserCheck
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { apiRequest } from '@/lib/queryClient';
@@ -491,44 +497,50 @@ export default function AdminDashboard() {
                                           </Button>
                                         )}
                                       </div>
-                                      <div className="flex gap-1">
-                                        <Button 
-                                          size="sm" 
-                                          variant="outline"
-                                          className="text-xs px-2 py-1 h-6"
-                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'olx', 'posted')}
-                                          disabled={enhancedStatusUpdateMutation.isPending}
-                                        >
-                                          Mark Posted
-                                        </Button>
-                                        <Button 
-                                          size="sm" 
-                                          variant="outline"
-                                          className="text-xs px-2 py-1 h-6"
-                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'olx', 'failed')}
-                                          disabled={enhancedStatusUpdateMutation.isPending}
-                                        >
-                                          Mark Failed
-                                        </Button>
-                                        <Button 
-                                          size="sm" 
-                                          variant="outline"
-                                          className="text-xs px-2 py-1 h-6"
-                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'olx', 'pending')}
-                                          disabled={enhancedStatusUpdateMutation.isPending}
-                                        >
-                                          Reset Pending
-                                        </Button>
-                                        <Button 
-                                          size="sm" 
-                                          variant="outline"
-                                          className="text-xs px-2 py-1 h-6"
-                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'olx', 'pending_human')}
-                                          disabled={enhancedStatusUpdateMutation.isPending}
-                                        >
-                                          Manual Review
-                                        </Button>
-                                      </div>
+                                      <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                          <Button 
+                                            size="sm" 
+                                            variant="outline" 
+                                            className="text-xs h-7 w-full"
+                                            disabled={enhancedStatusUpdateMutation.isPending}
+                                          >
+                                            Update Status
+                                            <ChevronDown className="w-3 h-3 ml-1" />
+                                          </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="start" className="w-40">
+                                          <DropdownMenuItem
+                                            onClick={() => handleEnhancedStatusUpdate(listing.id, 'olx', 'posted')}
+                                            className="text-xs"
+                                          >
+                                            <CircleCheck className="w-3 h-3 mr-2 text-green-600" />
+                                            Mark Posted
+                                          </DropdownMenuItem>
+                                          <DropdownMenuItem
+                                            onClick={() => handleEnhancedStatusUpdate(listing.id, 'olx', 'failed')}
+                                            className="text-xs"
+                                          >
+                                            <CircleX className="w-3 h-3 mr-2 text-red-600" />
+                                            Mark Failed
+                                          </DropdownMenuItem>
+                                          <DropdownMenuSeparator />
+                                          <DropdownMenuItem
+                                            onClick={() => handleEnhancedStatusUpdate(listing.id, 'olx', 'pending')}
+                                            className="text-xs"
+                                          >
+                                            <RotateCcw className="w-3 h-3 mr-2 text-blue-600" />
+                                            Reset Pending
+                                          </DropdownMenuItem>
+                                          <DropdownMenuItem
+                                            onClick={() => handleEnhancedStatusUpdate(listing.id, 'olx', 'pending_human')}
+                                            className="text-xs"
+                                          >
+                                            <UserCheck className="w-3 h-3 mr-2 text-orange-600" />
+                                            Manual Review
+                                          </DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                      </DropdownMenu>
                                     </div>
 
                                     {/* Quikr Status */}
@@ -546,44 +558,50 @@ export default function AdminDashboard() {
                                           </Button>
                                         )}
                                       </div>
-                                      <div className="flex gap-1">
-                                        <Button 
-                                          size="sm" 
-                                          variant="outline"
-                                          className="text-xs px-2 py-1 h-6"
-                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'quikr', 'posted')}
-                                          disabled={enhancedStatusUpdateMutation.isPending}
-                                        >
-                                          Mark Posted
-                                        </Button>
-                                        <Button 
-                                          size="sm" 
-                                          variant="outline"
-                                          className="text-xs px-2 py-1 h-6"
-                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'quikr', 'failed')}
-                                          disabled={enhancedStatusUpdateMutation.isPending}
-                                        >
-                                          Mark Failed
-                                        </Button>
-                                        <Button 
-                                          size="sm" 
-                                          variant="outline"
-                                          className="text-xs px-2 py-1 h-6"
-                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'quikr', 'pending')}
-                                          disabled={enhancedStatusUpdateMutation.isPending}
-                                        >
-                                          Reset Pending
-                                        </Button>
-                                        <Button 
-                                          size="sm" 
-                                          variant="outline"
-                                          className="text-xs px-2 py-1 h-6"
-                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'quikr', 'pending_human')}
-                                          disabled={enhancedStatusUpdateMutation.isPending}
-                                        >
-                                          Manual Review
-                                        </Button>
-                                      </div>
+                                      <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                          <Button 
+                                            size="sm" 
+                                            variant="outline" 
+                                            className="text-xs h-7 w-full"
+                                            disabled={enhancedStatusUpdateMutation.isPending}
+                                          >
+                                            Update Status
+                                            <ChevronDown className="w-3 h-3 ml-1" />
+                                          </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="start" className="w-40">
+                                          <DropdownMenuItem
+                                            onClick={() => handleEnhancedStatusUpdate(listing.id, 'quikr', 'posted')}
+                                            className="text-xs"
+                                          >
+                                            <CircleCheck className="w-3 h-3 mr-2 text-green-600" />
+                                            Mark Posted
+                                          </DropdownMenuItem>
+                                          <DropdownMenuItem
+                                            onClick={() => handleEnhancedStatusUpdate(listing.id, 'quikr', 'failed')}
+                                            className="text-xs"
+                                          >
+                                            <CircleX className="w-3 h-3 mr-2 text-red-600" />
+                                            Mark Failed
+                                          </DropdownMenuItem>
+                                          <DropdownMenuSeparator />
+                                          <DropdownMenuItem
+                                            onClick={() => handleEnhancedStatusUpdate(listing.id, 'quikr', 'pending')}
+                                            className="text-xs"
+                                          >
+                                            <RotateCcw className="w-3 h-3 mr-2 text-blue-600" />
+                                            Reset Pending
+                                          </DropdownMenuItem>
+                                          <DropdownMenuItem
+                                            onClick={() => handleEnhancedStatusUpdate(listing.id, 'quikr', 'pending_human')}
+                                            className="text-xs"
+                                          >
+                                            <UserCheck className="w-3 h-3 mr-2 text-orange-600" />
+                                            Manual Review
+                                          </DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                      </DropdownMenu>
                                     </div>
 
                                     {/* Facebook Status */}
@@ -601,44 +619,50 @@ export default function AdminDashboard() {
                                           </Button>
                                         )}
                                       </div>
-                                      <div className="flex gap-1">
-                                        <Button 
-                                          size="sm" 
-                                          variant="outline"
-                                          className="text-xs px-2 py-1 h-6"
-                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'facebook', 'posted')}
-                                          disabled={enhancedStatusUpdateMutation.isPending}
-                                        >
-                                          Mark Posted
-                                        </Button>
-                                        <Button 
-                                          size="sm" 
-                                          variant="outline"
-                                          className="text-xs px-2 py-1 h-6"
-                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'facebook', 'failed')}
-                                          disabled={enhancedStatusUpdateMutation.isPending}
-                                        >
-                                          Mark Failed
-                                        </Button>
-                                        <Button 
-                                          size="sm" 
-                                          variant="outline"
-                                          className="text-xs px-2 py-1 h-6"
-                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'facebook', 'pending')}
-                                          disabled={enhancedStatusUpdateMutation.isPending}
-                                        >
-                                          Reset Pending
-                                        </Button>
-                                        <Button 
-                                          size="sm" 
-                                          variant="outline"
-                                          className="text-xs px-2 py-1 h-6"
-                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'facebook', 'pending_human')}
-                                          disabled={enhancedStatusUpdateMutation.isPending}
-                                        >
-                                          Manual Review
-                                        </Button>
-                                      </div>
+                                      <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                          <Button 
+                                            size="sm" 
+                                            variant="outline" 
+                                            className="text-xs h-7 w-full"
+                                            disabled={enhancedStatusUpdateMutation.isPending}
+                                          >
+                                            Update Status
+                                            <ChevronDown className="w-3 h-3 ml-1" />
+                                          </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="start" className="w-40">
+                                          <DropdownMenuItem
+                                            onClick={() => handleEnhancedStatusUpdate(listing.id, 'facebook', 'posted')}
+                                            className="text-xs"
+                                          >
+                                            <CircleCheck className="w-3 h-3 mr-2 text-green-600" />
+                                            Mark Posted
+                                          </DropdownMenuItem>
+                                          <DropdownMenuItem
+                                            onClick={() => handleEnhancedStatusUpdate(listing.id, 'facebook', 'failed')}
+                                            className="text-xs"
+                                          >
+                                            <CircleX className="w-3 h-3 mr-2 text-red-600" />
+                                            Mark Failed
+                                          </DropdownMenuItem>
+                                          <DropdownMenuSeparator />
+                                          <DropdownMenuItem
+                                            onClick={() => handleEnhancedStatusUpdate(listing.id, 'facebook', 'pending')}
+                                            className="text-xs"
+                                          >
+                                            <RotateCcw className="w-3 h-3 mr-2 text-blue-600" />
+                                            Reset Pending
+                                          </DropdownMenuItem>
+                                          <DropdownMenuItem
+                                            onClick={() => handleEnhancedStatusUpdate(listing.id, 'facebook', 'pending_human')}
+                                            className="text-xs"
+                                          >
+                                            <UserCheck className="w-3 h-3 mr-2 text-orange-600" />
+                                            Manual Review
+                                          </DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                      </DropdownMenu>
                                     </div>
                                   </div>
                                 </div>
@@ -717,40 +741,95 @@ export default function AdminDashboard() {
                                 {listing.condition && <Badge variant="outline">{listing.condition}</Badge>}
                               </div>
 
-                              <div className="flex flex-wrap gap-2">
-                                {listing.olxStatus === 'pending' && (
-                                  <Button 
-                                    size="sm" 
-                                    variant="default"
-                                    onClick={() => handleEnhancedStatusUpdate(listing.id, 'olx', 'posted')}
-                                    disabled={enhancedStatusUpdateMutation.isPending}
-                                  >
-                                    Mark OLX Posted
-                                  </Button>
-                                )}
-                                {listing.quikrStatus === 'pending' && (
-                                  <Button 
-                                    size="sm" 
-                                    variant="default"
-                                    onClick={() => handleEnhancedStatusUpdate(listing.id, 'quikr', 'posted')}
-                                    disabled={enhancedStatusUpdateMutation.isPending}
-                                  >
-                                    Mark Quikr Posted
-                                  </Button>
-                                )}
-                                {listing.facebookStatus === 'pending' && (
-                                  <Button 
-                                    size="sm" 
-                                    variant="default"
-                                    onClick={() => handleEnhancedStatusUpdate(listing.id, 'facebook', 'posted')}
-                                    disabled={enhancedStatusUpdateMutation.isPending}
-                                  >
-                                    Mark Facebook Posted
-                                  </Button>
-                                )}
+                              <div className="flex items-center gap-3">
+                                {/* Quick action for pending platforms */}
+                                <div className="flex gap-2">
+                                  {listing.olxStatus === 'pending' && (
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <Button size="sm" variant="default" className="text-xs">
+                                          OLX Actions
+                                          <ChevronDown className="w-3 h-3 ml-1" />
+                                        </Button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="start" className="w-40">
+                                        <DropdownMenuItem
+                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'olx', 'posted')}
+                                          className="text-xs"
+                                        >
+                                          <CircleCheck className="w-3 h-3 mr-2 text-green-600" />
+                                          Mark Posted
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'olx', 'failed')}
+                                          className="text-xs"
+                                        >
+                                          <CircleX className="w-3 h-3 mr-2 text-red-600" />
+                                          Mark Failed
+                                        </DropdownMenuItem>
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
+                                  )}
+                                  
+                                  {listing.quikrStatus === 'pending' && (
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <Button size="sm" variant="default" className="text-xs">
+                                          Quikr Actions
+                                          <ChevronDown className="w-3 h-3 ml-1" />
+                                        </Button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="start" className="w-40">
+                                        <DropdownMenuItem
+                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'quikr', 'posted')}
+                                          className="text-xs"
+                                        >
+                                          <CircleCheck className="w-3 h-3 mr-2 text-green-600" />
+                                          Mark Posted
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'quikr', 'failed')}
+                                          className="text-xs"
+                                        >
+                                          <CircleX className="w-3 h-3 mr-2 text-red-600" />
+                                          Mark Failed
+                                        </DropdownMenuItem>
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
+                                  )}
+                                  
+                                  {listing.facebookStatus === 'pending' && (
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <Button size="sm" variant="default" className="text-xs">
+                                          Facebook Actions
+                                          <ChevronDown className="w-3 h-3 ml-1" />
+                                        </Button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="start" className="w-40">
+                                        <DropdownMenuItem
+                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'facebook', 'posted')}
+                                          className="text-xs"
+                                        >
+                                          <CircleCheck className="w-3 h-3 mr-2 text-green-600" />
+                                          Mark Posted
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'facebook', 'failed')}
+                                          className="text-xs"
+                                        >
+                                          <CircleX className="w-3 h-3 mr-2 text-red-600" />
+                                          Mark Failed
+                                        </DropdownMenuItem>
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
+                                  )}
+                                </div>
+                                
                                 <Button
                                   size="sm"
                                   variant="outline"
+                                  className="text-xs"
                                   onClick={() => {
                                     setSelectedUserId(listing.userId);
                                     form.setValue('toUserId', listing.userId);
@@ -760,7 +839,8 @@ export default function AdminDashboard() {
                                     setMessageDialogOpen(true);
                                   }}
                                 >
-                                  Request More Info
+                                  <MessageCircle className="w-3 h-3 mr-1" />
+                                  Request Info
                                 </Button>
                               </div>
                             </div>
