@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 
 export default function Landing() {
   const [showEmailForm, setShowEmailForm] = useState(false);
+  const [showLoginForm, setShowLoginForm] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
     firstName: "",
@@ -17,6 +18,10 @@ export default function Landing() {
     email: "",
     password: "",
     confirmPassword: ""
+  });
+  const [loginData, setLoginData] = useState({
+    email: "",
+    password: ""
   });
   const { toast } = useToast();
 
@@ -55,6 +60,37 @@ export default function Landing() {
     }
   };
 
+  const handleEmailLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(loginData),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || "Login failed");
+      }
+
+      // Login successful, redirect to app
+      window.location.href = "/";
+    } catch (error) {
+      toast({
+        title: "Login failed",
+        description: error instanceof Error ? error.message : "Please try again",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
       {/* Navigation */}
@@ -68,6 +104,9 @@ export default function Landing() {
               <span className="text-xl font-bold text-slate-900">FlipBot</span>
             </div>
             <div className="flex items-center space-x-4">
+              <Button variant="outline" onClick={() => setShowLoginForm(true)}>
+                Log In
+              </Button>
               <Button onClick={handleGoogleLogin} className="flipbot-gradient">
                 Sign Up Free
               </Button>
@@ -105,14 +144,14 @@ export default function Landing() {
               <Card className="w-full max-w-md shadow-xl border-slate-200">
                 <CardHeader className="text-center">
                   <CardTitle className="text-2xl font-bold text-slate-900">
-                    Sign up for free
+                    {showLoginForm ? "Welcome back" : showEmailForm ? "Create account" : "Sign up for free"}
                   </CardTitle>
                   <p className="text-slate-600">
-                    Choose your preferred sign-up method
+                    {showLoginForm ? "Log in to your account" : showEmailForm ? "Fill in your details" : "Choose your preferred sign-up method"}
                   </p>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  {!showEmailForm ? (
+                  {!showEmailForm && !showLoginForm ? (
                     <>
                       <Button 
                         onClick={handleGoogleLogin} 
@@ -138,7 +177,79 @@ export default function Landing() {
                         <Mail className="w-5 h-5 mr-2" />
                         Continue with Email
                       </Button>
+
+                      <div className="text-center">
+                        <Button 
+                          onClick={() => setShowLoginForm(true)} 
+                          variant="link" 
+                          className="text-sm text-slate-600 hover:text-slate-800"
+                        >
+                          Already have an account? Log in
+                        </Button>
+                      </div>
                     </>
+                  ) : showLoginForm ? (
+                    <form onSubmit={handleEmailLogin} className="space-y-4">
+                      <div>
+                        <Label htmlFor="loginEmail">Email</Label>
+                        <Input
+                          id="loginEmail"
+                          type="email"
+                          required
+                          value={loginData.email}
+                          onChange={(e) => setLoginData(prev => ({ ...prev, email: e.target.value }))}
+                          placeholder="john@example.com"
+                        />
+                      </div>
+                      
+                      <div>
+                        <Label htmlFor="loginPassword">Password</Label>
+                        <Input
+                          id="loginPassword"
+                          type="password"
+                          required
+                          value={loginData.password}
+                          onChange={(e) => setLoginData(prev => ({ ...prev, password: e.target.value }))}
+                          placeholder="Enter your password"
+                        />
+                      </div>
+                      
+                      <div className="space-y-3">
+                        <Button 
+                          type="submit" 
+                          className="w-full h-12 flipbot-gradient"
+                          size="lg"
+                          disabled={isLoading}
+                        >
+                          {isLoading ? "Logging in..." : "Log In"}
+                        </Button>
+                        
+                        <Button 
+                          type="button"
+                          variant="outline" 
+                          className="w-full"
+                          onClick={() => {
+                            setShowLoginForm(false);
+                            setLoginData({ email: "", password: "" });
+                          }}
+                        >
+                          Back to options
+                        </Button>
+                        
+                        <div className="text-center">
+                          <Button 
+                            onClick={() => {
+                              setShowLoginForm(false);
+                              setShowEmailForm(true);
+                            }} 
+                            variant="link" 
+                            className="text-sm text-slate-600 hover:text-slate-800"
+                          >
+                            Don't have an account? Sign up
+                          </Button>
+                        </div>
+                      </div>
+                    </form>
                   ) : (
                     <form onSubmit={handleEmailSignup} className="space-y-4">
                       <div className="grid grid-cols-2 gap-3">
@@ -214,10 +325,26 @@ export default function Landing() {
                           type="button"
                           variant="outline" 
                           className="w-full"
-                          onClick={() => setShowEmailForm(false)}
+                          onClick={() => {
+                            setShowEmailForm(false);
+                            setFormData({ firstName: "", lastName: "", email: "", password: "", confirmPassword: "" });
+                          }}
                         >
                           Back to options
                         </Button>
+
+                        <div className="text-center">
+                          <Button 
+                            onClick={() => {
+                              setShowEmailForm(false);
+                              setShowLoginForm(true);
+                            }} 
+                            variant="link" 
+                            className="text-sm text-slate-600 hover:text-slate-800"
+                          >
+                            Already have an account? Log in
+                          </Button>
+                        </div>
                       </div>
                     </form>
                   )}
