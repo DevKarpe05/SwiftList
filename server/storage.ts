@@ -865,8 +865,32 @@ export class DatabaseStorage implements IStorage {
           .from(marketplacePostings)
           .where(eq(marketplacePostings.listingId, listing.listings.id));
         
+        // Create a map of marketplace statuses from postings
+        const statusMap: Record<string, string> = {};
+        const urlMap: Record<string, string | null> = {};
+        
+        postings.forEach((posting: any) => {
+          if (posting.marketplace === 'olx') {
+            statusMap.olxStatus = posting.status || listing.listings.olxStatus || 'pending';
+            urlMap.olxUrl = posting.postingUrl || listing.listings.olxUrl;
+          } else if (posting.marketplace === 'quikr') {
+            statusMap.quikrStatus = posting.status || listing.listings.quikrStatus || 'pending';
+            urlMap.quikrUrl = posting.postingUrl || listing.listings.quikrUrl;
+          } else if (posting.marketplace === 'facebook') {
+            statusMap.facebookStatus = posting.status || listing.listings.facebookStatus || 'pending';
+            urlMap.facebookUrl = posting.postingUrl || listing.listings.facebookUrl;
+          }
+        });
+        
         listingsWithDetails.push({
           ...listing.listings,
+          // Override with updated status from marketplace_postings table
+          olxStatus: statusMap.olxStatus || listing.listings.olxStatus || 'pending',
+          quikrStatus: statusMap.quikrStatus || listing.listings.quikrStatus || 'pending',
+          facebookStatus: statusMap.facebookStatus || listing.listings.facebookStatus || 'pending',
+          olxUrl: urlMap.olxUrl || listing.listings.olxUrl,
+          quikrUrl: urlMap.quikrUrl || listing.listings.quikrUrl,
+          facebookUrl: urlMap.facebookUrl || listing.listings.facebookUrl,
           titleSuggestions: suggestions,
           marketplacePostings: postings,
           user: listing.users,

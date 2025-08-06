@@ -239,13 +239,49 @@ export default function ListingsDashboard() {
                         </div>
                       </td>
                       <td className="py-4 px-6">
-                        {getStatusBadge(listing.olxStatus || 'pending')}
+                        <div className="flex items-center gap-2">
+                          {getStatusBadge(listing.olxStatus || 'pending')}
+                          {listing.olxStatus === 'posted' && listing.olxUrl && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-6 px-2 text-xs"
+                              onClick={() => window.open(listing.olxUrl, '_blank')}
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                            </Button>
+                          )}
+                        </div>
                       </td>
                       <td className="py-4 px-6">
-                        {getStatusBadge(listing.quikrStatus || 'pending')}
+                        <div className="flex items-center gap-2">
+                          {getStatusBadge(listing.quikrStatus || 'pending')}
+                          {listing.quikrStatus === 'posted' && listing.quikrUrl && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-6 px-2 text-xs"
+                              onClick={() => window.open(listing.quikrUrl, '_blank')}
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                            </Button>
+                          )}
+                        </div>
                       </td>
                       <td className="py-4 px-6">
-                        {getStatusBadge(listing.facebookStatus || 'pending')}
+                        <div className="flex items-center gap-2">
+                          {getStatusBadge(listing.facebookStatus || 'pending')}
+                          {listing.facebookStatus === 'posted' && listing.facebookUrl && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-6 px-2 text-xs"
+                              onClick={() => window.open(listing.facebookUrl, '_blank')}
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                            </Button>
+                          )}
+                        </div>
                       </td>
                       <td className="py-4 px-6 text-sm text-slate-500">
                         {formatRelativeTime(typeof listing.createdAt === 'string' ? listing.createdAt : new Date(listing.createdAt || Date.now()).toISOString())}

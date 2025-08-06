@@ -145,7 +145,9 @@ export default function AdminDashboard() {
       });
     },
     onSuccess: () => {
+      // Invalidate both admin and user listings to update all views
       queryClient.invalidateQueries({ queryKey: ['/api/admin/listings'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/listings'] });
       toast({
         title: "Success",
         description: "Marketplace posting status updated successfully",
