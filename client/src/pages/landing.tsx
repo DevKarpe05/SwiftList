@@ -1,10 +1,16 @@
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
 import { Sparkles, Upload, Brain, Zap, TrendingUp, Shield } from "lucide-react";
+import { SiGoogle } from "react-icons/si";
 
 export default function Landing() {
-  const handleLogin = () => {
+  const handleGoogleLogin = () => {
     window.location.href = "/api/auth/google";
+  };
+
+  const handleReplitLogin = () => {
+    window.location.href = "/api/login";
   };
 
   return (
@@ -19,35 +25,87 @@ export default function Landing() {
               </div>
               <span className="text-xl font-bold text-slate-900">FlipBot</span>
             </div>
-            <Button onClick={handleLogin} className="flipbot-gradient">
-              Sign in with Google
-            </Button>
+            <div className="flex items-center space-x-4">
+              <Button variant="outline" size="sm">
+                Watch Demo
+              </Button>
+              <Button onClick={handleGoogleLogin} className="flipbot-gradient">
+                Sign Up Free
+              </Button>
+            </div>
           </div>
         </div>
       </nav>
 
-      {/* Hero Section */}
+      {/* Hero Section with Sign Up */}
       <section className="pt-20 pb-16 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto text-center">
-          <div className="max-w-3xl mx-auto">
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-slate-900 mb-6">
-              Turn Your Photos Into{" "}
-              <span className="bg-gradient-to-r from-purple-600 to-pink-500 bg-clip-text text-transparent">
-                Profitable Listings
-              </span>
-            </h1>
-            <p className="text-xl text-slate-600 mb-8 leading-relaxed">
-              Upload a product photo and let our AI generate optimized titles, descriptions, 
-              and pricing for OLX, Quikr and Facebook Marketplace. Start selling smarter, not harder.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Button onClick={handleLogin} size="lg" className="flipbot-gradient text-lg px-8 py-3">
-                <Upload className="w-5 h-5 mr-2" />
-                Sign in with Google
-              </Button>
-              <Button variant="outline" size="lg" className="text-lg px-8 py-3">
-                Watch Demo
-              </Button>
+        <div className="max-w-7xl mx-auto">
+          <div className="grid lg:grid-cols-2 gap-12 items-center">
+            {/* Left side - Hero content */}
+            <div>
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-slate-900 mb-6">
+                Turn Your Photos Into{" "}
+                <span className="bg-gradient-to-r from-purple-600 to-pink-500 bg-clip-text text-transparent">
+                  Profitable Listings
+                </span>
+              </h1>
+              <p className="text-xl text-slate-600 mb-8 leading-relaxed">
+                Upload a product photo and let our AI generate optimized titles, descriptions, 
+                and pricing for OLX, Quikr and Facebook Marketplace. Start selling smarter, not harder.
+              </p>
+              <div className="flex flex-col sm:flex-row gap-4">
+                <Button onClick={handleGoogleLogin} size="lg" className="flipbot-gradient text-lg px-8 py-3">
+                  <Upload className="w-5 h-5 mr-2" />
+                  Get Started Free
+                </Button>
+                <Button variant="outline" size="lg" className="text-lg px-8 py-3">
+                  Watch Demo
+                </Button>
+              </div>
+            </div>
+
+            {/* Right side - Sign up form */}
+            <div className="flex justify-center lg:justify-end">
+              <Card className="w-full max-w-md shadow-xl border-slate-200">
+                <CardHeader className="text-center">
+                  <CardTitle className="text-2xl font-bold text-slate-900">
+                    Sign up for free
+                  </CardTitle>
+                  <p className="text-slate-600">
+                    Join thousands of sellers already using FlipBot
+                  </p>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <Button 
+                    onClick={handleGoogleLogin} 
+                    variant="outline" 
+                    className="w-full h-12 text-left justify-start border-slate-300 hover:bg-slate-50"
+                    size="lg"
+                  >
+                    <SiGoogle className="w-5 h-5 mr-3 text-red-500" />
+                    Continue with Google
+                  </Button>
+                  
+                  <div className="flex items-center">
+                    <Separator className="flex-1" />
+                    <span className="px-3 text-slate-500 text-sm">or</span>
+                    <Separator className="flex-1" />
+                  </div>
+                  
+                  <Button 
+                    onClick={handleReplitLogin} 
+                    className="w-full h-12 flipbot-gradient"
+                    size="lg"
+                  >
+                    <Sparkles className="w-5 h-5 mr-2" />
+                    Continue with Replit
+                  </Button>
+                  
+                  <p className="text-xs text-slate-500 text-center mt-4">
+                    By signing up, you agree to our Terms of Service and Privacy Policy
+                  </p>
+                </CardContent>
+              </Card>
             </div>
           </div>
         </div>
@@ -170,10 +228,16 @@ export default function Landing() {
             Join thousands of sellers who are already using FlipBot to create 
             better listings and increase their sales.
           </p>
-          <Button onClick={handleLogin} size="lg" className="flipbot-gradient text-lg px-8 py-3">
-            <Sparkles className="w-5 h-5 mr-2" />
-            Get Started for Free
-          </Button>
+          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <Button onClick={handleGoogleLogin} size="lg" className="flipbot-gradient text-lg px-8 py-3">
+              <SiGoogle className="w-5 h-5 mr-2 text-white" />
+              Start with Google
+            </Button>
+            <Button onClick={handleReplitLogin} variant="outline" size="lg" className="text-lg px-8 py-3">
+              <Sparkles className="w-5 h-5 mr-2" />
+              Start with Replit
+            </Button>
+          </div>
         </div>
       </section>
 

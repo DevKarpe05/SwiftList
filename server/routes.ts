@@ -5,7 +5,8 @@ import multer from "multer";
 import path from "path";
 import fs from "fs";
 import { storage } from "./storage";
-import { setupGoogleAuth, isAuthenticated } from "./googleAuth";
+import { setupGoogleAuth, isAuthenticated as isGoogleAuthenticated } from "./googleAuth";
+import { setupAuth as setupReplitAuth, isAuthenticated as isReplitAuthenticated } from "./replitAuth";
 import { copyService } from "./services/openai";
 import { platformRecommendationService } from "./services/platformRecommendation";
 import { ClipDropService } from "./services/clipdropService";
@@ -69,19 +70,31 @@ const upload = multer({
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Auth middleware
+  // Auth middleware - support both Google and Replit auth
   await setupGoogleAuth(app);
+  
+  // Try to setup Replit auth (only if REPLIT_DOMAINS is available)
+  try {
+    await setupReplitAuth(app);
+    console.log("✅ Replit auth enabled");
+  } catch (error) {
+    console.warn("⚠️ Replit auth not configured (REPLIT_DOMAINS missing):", error);
+  }
 
   // Serve uploaded files
   app.use('/uploads', express.static(uploadDir));
 
+  // Unified authentication middleware
+  const isAuthenticated = (req: any, res: any, next: any) => {
+    if (req.isAuthenticated() && req.user) {
+      return next();
+    }
+    return res.status(401).json({ message: "Unauthorized" });
+  };
+
   // Auth routes
-  app.get('/api/auth/user', async (req: any, res) => {
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
     try {
-      if (!req.isAuthenticated() || !req.user) {
-        return res.status(401).json({ message: "Not authenticated" });
-      }
-      
       // req.user is already the full user object from database
       res.json(req.user);
     } catch (error) {
