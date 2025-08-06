@@ -72,7 +72,7 @@ export default function Landing() {
                     Sign up for free
                   </CardTitle>
                   <p className="text-slate-600">
-                    Join thousands of sellers already using FlipBot
+                    Choose your preferred sign-up method
                   </p>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -98,7 +98,7 @@ export default function Landing() {
                     size="lg"
                   >
                     <Sparkles className="w-5 h-5 mr-2" />
-                    Continue with Replit
+                    Continue with Email
                   </Button>
                   
                   <p className="text-xs text-slate-500 text-center mt-4">
@@ -235,7 +235,7 @@ export default function Landing() {
             </Button>
             <Button onClick={handleReplitLogin} variant="outline" size="lg" className="text-lg px-8 py-3">
               <Sparkles className="w-5 h-5 mr-2" />
-              Start with Replit
+              Create Account
             </Button>
           </div>
         </div>
