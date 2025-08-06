@@ -340,8 +340,38 @@ export class DatabaseStorage implements IStorage {
           .from(titleSuggestions)
           .where(eq(titleSuggestions.listingId, listing.id));
         
+        // Get marketplace postings to get the updated status from admin
+        const postings = await db
+          .select()
+          .from(marketplacePostings)
+          .where(eq(marketplacePostings.listingId, listing.id));
+        
+        // Create a map of marketplace statuses from postings
+        const statusMap: Record<string, string> = {};
+        const urlMap: Record<string, string | null> = {};
+        
+        postings.forEach((posting: any) => {
+          if (posting.marketplace === 'olx') {
+            statusMap.olxStatus = posting.status || listing.olxStatus || 'pending';
+            urlMap.olxUrl = posting.postingUrl || listing.olxUrl;
+          } else if (posting.marketplace === 'quikr') {
+            statusMap.quikrStatus = posting.status || listing.quikrStatus || 'pending';
+            urlMap.quikrUrl = posting.postingUrl || listing.quikrUrl;
+          } else if (posting.marketplace === 'facebook') {
+            statusMap.facebookStatus = posting.status || listing.facebookStatus || 'pending';
+            urlMap.facebookUrl = posting.postingUrl || listing.facebookUrl;
+          }
+        });
+        
         listingsWithSuggestions.push({
           ...listing,
+          // Override with updated status from marketplace_postings table
+          olxStatus: statusMap.olxStatus || listing.olxStatus || 'pending',
+          quikrStatus: statusMap.quikrStatus || listing.quikrStatus || 'pending',
+          facebookStatus: statusMap.facebookStatus || listing.facebookStatus || 'pending',
+          olxUrl: urlMap.olxUrl || listing.olxUrl,
+          quikrUrl: urlMap.quikrUrl || listing.quikrUrl,
+          facebookUrl: urlMap.facebookUrl || listing.facebookUrl,
           titleSuggestions: suggestions,
         });
       }

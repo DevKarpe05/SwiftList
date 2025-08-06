@@ -1,12 +1,25 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { MessageCircle, Clock, CheckCircle, AlertTriangle, Info } from 'lucide-react';
+import { Textarea } from '@/components/ui/textarea';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { apiRequest } from '@/lib/queryClient';
+import { useToast } from '@/hooks/use-toast';
+import { MessageCircle, Clock, CheckCircle, AlertTriangle, Info, Reply } from 'lucide-react';
 import { format } from 'date-fns';
+
+const replySchema = z.object({
+  message: z.string().min(1, 'Reply message is required'),
+});
+
+type ReplyFormData = z.infer<typeof replySchema>;
 
 interface Message {
   id: string;
@@ -33,6 +46,9 @@ interface Message {
 
 export default function Messages() {
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
+  const [replyingToId, setReplyingToId] = useState<string | null>(null);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const { data: messages = [], isLoading } = useQuery<Message[]>({
     queryKey: ['/api/messages'],
@@ -42,16 +58,69 @@ export default function Messages() {
     queryKey: ['/api/messages/unread-count'],
   });
 
-  const handleMarkAsRead = async (messageId: string) => {
-    try {
-      await fetch(`/api/messages/${messageId}/read`, {
-        method: 'PATCH',
-      });
-      // Refetch messages to update read status
-      // queryClient.invalidateQueries(['/api/messages']);
-    } catch (error) {
+  const form = useForm<ReplyFormData>({
+    resolver: zodResolver(replySchema),
+    defaultValues: {
+      message: '',
+    },
+  });
+
+  const markAsReadMutation = useMutation({
+    mutationFn: async (messageId: string) => {
+      return apiRequest('PATCH', `/api/messages/${messageId}/read`);
+    },
+    onSuccess: () => {
+      // Invalidate both messages and unread count queries to update the UI
+      queryClient.invalidateQueries({ queryKey: ['/api/messages'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/messages/unread-count'] });
+    },
+    onError: (error) => {
       console.error('Failed to mark message as read:', error);
     }
+  });
+
+  const replyMutation = useMutation({
+    mutationFn: async ({ messageId, replyText }: { messageId: string; replyText: string }) => {
+      // Find the original message to get sender info
+      const originalMessage = messages.find(m => m.id === messageId);
+      if (!originalMessage) throw new Error('Original message not found');
+      
+      return apiRequest('POST', '/api/messages', {
+        toUserId: originalMessage.fromUserId,
+        subject: `Re: ${originalMessage.subject || 'Your message'}`,
+        message: replyText,
+        messageType: 'general',
+        listingId: originalMessage.listingId,
+      });
+    },
+    onSuccess: () => {
+      toast({
+        title: "Reply sent",
+        description: "Your reply has been sent successfully.",
+      });
+      form.reset();
+      setReplyingToId(null);
+      queryClient.invalidateQueries({ queryKey: ['/api/messages'] });
+    },
+    onError: (error) => {
+      toast({
+        title: "Failed to send reply",
+        description: error instanceof Error ? error.message : "Failed to send reply",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleMarkAsRead = (messageId: string) => {
+    markAsReadMutation.mutate(messageId);
+  };
+
+  const handleReply = (data: ReplyFormData) => {
+    if (!replyingToId) return;
+    replyMutation.mutate({
+      messageId: replyingToId,
+      replyText: data.message,
+    });
   };
 
   const getMessageTypeIcon = (messageType: string) => {
@@ -286,6 +355,72 @@ export default function Messages() {
                           </p>
                         </div>
                       )}
+
+                      <Separator />
+
+                      {/* Reply Section */}
+                      <div className="space-y-4">
+                        {replyingToId === selectedMessage.id ? (
+                          <div className="space-y-4">
+                            <div className="flex items-center gap-2">
+                              <Reply className="w-4 h-4" />
+                              <h4 className="font-medium">Reply to this message</h4>
+                            </div>
+                            
+                            <Form {...form}>
+                              <form onSubmit={form.handleSubmit(handleReply)} className="space-y-4">
+                                <FormField
+                                  control={form.control}
+                                  name="message"
+                                  render={({ field }) => (
+                                    <FormItem>
+                                      <FormLabel>Your Reply</FormLabel>
+                                      <FormControl>
+                                        <Textarea
+                                          placeholder="Type your reply here..."
+                                          className="min-h-[100px]"
+                                          {...field}
+                                        />
+                                      </FormControl>
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+                                <div className="flex gap-2">
+                                  <Button 
+                                    type="submit" 
+                                    size="sm"
+                                    disabled={replyMutation.isPending}
+                                  >
+                                    {replyMutation.isPending ? 'Sending...' : 'Send Reply'}
+                                  </Button>
+                                  <Button 
+                                    type="button" 
+                                    variant="outline" 
+                                    size="sm"
+                                    onClick={() => {
+                                      setReplyingToId(null);
+                                      form.reset();
+                                    }}
+                                  >
+                                    Cancel
+                                  </Button>
+                                </div>
+                              </form>
+                            </Form>
+                          </div>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setReplyingToId(selectedMessage.id)}
+                            className="flex items-center gap-2"
+                          >
+                            <Reply className="w-4 h-4" />
+                            Reply
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   );
                 })()}
