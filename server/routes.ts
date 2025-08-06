@@ -1644,6 +1644,90 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Enhanced admin routes for comprehensive listing status management
+  app.put('/api/admin/listings/:listingId/status', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { listingId } = req.params;
+      const { platform, status, postingUrl, failureReason } = req.body;
+      const adminId = req.user.id;
+
+      if (!['olx', 'quikr', 'facebook'].includes(platform)) {
+        return res.status(400).json({ message: "Invalid marketplace platform" });
+      }
+
+      if (!['pending', 'posted', 'failed', 'pending_human'].includes(status)) {
+        return res.status(400).json({ message: "Invalid status" });
+      }
+
+      // Use the enhanced admin method with overwrite capability
+      await storage.adminUpdateListingStatus(
+        listingId,
+        platform as 'olx' | 'quikr' | 'facebook',
+        status,
+        adminId,
+        postingUrl,
+        undefined,
+        failureReason,
+        true // Allow overwrite of existing status
+      );
+
+      // Get listing details for messaging
+      const listing = await storage.getListingWithDetails(listingId);
+      if (!listing) {
+        return res.status(404).json({ message: "Listing not found" });
+      }
+
+      // Send appropriate message to user based on status change
+      let messageSubject = '';
+      let messageContent = '';
+      let messageType = 'general';
+
+      if (status === 'posted') {
+        messageSubject = `✅ Your listing is now live on ${platform.toUpperCase()}!`;
+        messageContent = `Great news! Your item "${listing.title}" has been successfully posted on ${platform.toUpperCase()}.${postingUrl ? `\n\nYou can view it here: ${postingUrl}` : ' It should be visible on the platform shortly.'}`;
+        messageType = 'sale_success';
+      } else if (status === 'failed') {
+        messageSubject = `⚠️ Issue with your ${platform.toUpperCase()} listing`;
+        messageContent = `We encountered an issue while posting your item "${listing.title}" on ${platform.toUpperCase()}.${failureReason ? `\n\nReason: ${failureReason}` : ''}\n\nOur team will review this and get back to you soon. You can reply to this message if you have any questions.`;
+        messageType = 'info_request';
+      } else if (status === 'pending') {
+        messageSubject = `🔄 Your ${platform.toUpperCase()} listing is back in queue`;
+        messageContent = `Your item "${listing.title}" has been moved back to pending status for ${platform.toUpperCase()}. We'll process it again shortly.`;
+        messageType = 'general';
+      } else if (status === 'pending_human') {
+        messageSubject = `👤 Manual review required for your ${platform.toUpperCase()} listing`;
+        messageContent = `Your item "${listing.title}" requires manual review before posting on ${platform.toUpperCase()}. This helps ensure the best quality listing. We'll have this reviewed and posted soon.`;
+        messageType = 'info_request';
+      }
+
+      // Create system message for user
+      if (messageSubject && messageContent) {
+        await storage.createMessage({
+          fromUserId: adminId,
+          toUserId: listing.userId,
+          subject: messageSubject,
+          message: messageContent,
+          listingId: listingId,
+          messageType: messageType,
+          isSystemMessage: true,
+        });
+      }
+
+      res.json({ 
+        message: `${platform} status updated to ${status}`,
+        listing: {
+          id: listing.id,
+          title: listing.title,
+          [platform + 'Status']: status,
+          [platform + 'Url']: postingUrl || listing[platform + 'Url' as keyof typeof listing]
+        }
+      });
+    } catch (error) {
+      console.error("Admin update listing status error:", error);
+      res.status(500).json({ message: "Failed to update listing status" });
+    }
+  });
+
   // Add testing routes for real-world validation
   try {
     const { testingRoutes } = await import("./routes/testing");

@@ -130,7 +130,42 @@ export default function AdminDashboard() {
     enabled: isAuthenticated && isAdmin,
   });
 
-  // Update marketplace posting status mutation
+  // Enhanced admin status update mutation (can overwrite existing statuses)
+  const enhancedStatusUpdateMutation = useMutation({
+    mutationFn: async ({ listingId, platform, status, postingUrl, failureReason }: {
+      listingId: string;
+      platform: string;
+      status: 'posted' | 'failed' | 'pending' | 'pending_human';
+      postingUrl?: string;
+      failureReason?: string;
+    }) => {
+      return apiRequest('PUT', `/api/admin/listings/${listingId}/status`, {
+        platform,
+        status,
+        postingUrl,
+        failureReason
+      });
+    },
+    onSuccess: () => {
+      // Invalidate both admin and user listings to update all views
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/listings'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/listings'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/messages/unread-count'] });
+      toast({
+        title: "Success",
+        description: "Status updated and user has been notified",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error", 
+        description: error.message || "Failed to update status",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Legacy update marketplace posting status mutation (for backward compatibility)
   const updatePostingMutation = useMutation({
     mutationFn: async ({ listingId, marketplace, status, postingUrl, failureReason }: {
       listingId: string;
@@ -187,6 +222,36 @@ export default function AdminDashboard() {
     },
   });
 
+  // Enhanced status update handler that can handle any status change
+  const handleEnhancedStatusUpdate = (listingId: string, platform: string, status: 'posted' | 'failed' | 'pending' | 'pending_human') => {
+    let postingUrl: string | undefined;
+    let failureReason: string | undefined;
+
+    if (status === 'posted') {
+      const urlInput = prompt(`Enter the ${platform.toUpperCase()} posting URL:`);
+      if (!urlInput) {
+        toast({
+          title: "URL Required",
+          description: "Please provide a posting URL to mark as posted",
+          variant: "destructive",
+        });
+        return;
+      }
+      postingUrl = urlInput;
+    } else if (status === 'failed') {
+      failureReason = prompt('Enter failure reason (this will be sent to the user):') || 'Technical issue encountered during posting process.';
+    }
+
+    enhancedStatusUpdateMutation.mutate({
+      listingId,
+      platform,
+      status,
+      postingUrl,
+      failureReason,
+    });
+  };
+
+  // Legacy function for backward compatibility
   const handleUpdatePosting = (listingId: string, marketplace: string, status: 'posted' | 'failed' | 'pending') => {
     const postingUrl = status === 'posted' ? prompt(`Enter the ${marketplace.toUpperCase()} posting URL:`) || undefined : undefined;
     const failureReason = status === 'failed' ? prompt('Enter failure reason (optional):') || undefined : undefined;
@@ -209,6 +274,7 @@ export default function AdminDashboard() {
       case 'posted': return 'default';
       case 'failed': return 'destructive';
       case 'pending': return 'secondary';
+      case 'pending_human': return 'outline';
       default: return 'secondary';
     }
   };
@@ -218,6 +284,7 @@ export default function AdminDashboard() {
       case 'posted': return <CheckCircle className="w-4 h-4" />;
       case 'failed': return <AlertTriangle className="w-4 h-4" />;
       case 'pending': return <Clock className="w-4 h-4" />;
+      case 'pending_human': return <User className="w-4 h-4" />;
       default: return <Clock className="w-4 h-4" />;
     }
   };
@@ -425,28 +492,42 @@ export default function AdminDashboard() {
                                         )}
                                       </div>
                                       <div className="flex gap-1">
-                                        {listing.olxStatus !== 'posted' && (
-                                          <Button 
-                                            size="sm" 
-                                            variant="outline"
-                                            className="text-xs px-2 py-1 h-6"
-                                            onClick={() => handleUpdatePosting(listing.id, 'olx', 'posted')}
-                                            disabled={updatePostingMutation.isPending}
-                                          >
-                                            Mark Posted
-                                          </Button>
-                                        )}
-                                        {listing.olxStatus !== 'failed' && (
-                                          <Button 
-                                            size="sm" 
-                                            variant="outline"
-                                            className="text-xs px-2 py-1 h-6"
-                                            onClick={() => handleUpdatePosting(listing.id, 'olx', 'failed')}
-                                            disabled={updatePostingMutation.isPending}
-                                          >
-                                            Mark Failed
-                                          </Button>
-                                        )}
+                                        <Button 
+                                          size="sm" 
+                                          variant="outline"
+                                          className="text-xs px-2 py-1 h-6"
+                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'olx', 'posted')}
+                                          disabled={enhancedStatusUpdateMutation.isPending}
+                                        >
+                                          Mark Posted
+                                        </Button>
+                                        <Button 
+                                          size="sm" 
+                                          variant="outline"
+                                          className="text-xs px-2 py-1 h-6"
+                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'olx', 'failed')}
+                                          disabled={enhancedStatusUpdateMutation.isPending}
+                                        >
+                                          Mark Failed
+                                        </Button>
+                                        <Button 
+                                          size="sm" 
+                                          variant="outline"
+                                          className="text-xs px-2 py-1 h-6"
+                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'olx', 'pending')}
+                                          disabled={enhancedStatusUpdateMutation.isPending}
+                                        >
+                                          Reset Pending
+                                        </Button>
+                                        <Button 
+                                          size="sm" 
+                                          variant="outline"
+                                          className="text-xs px-2 py-1 h-6"
+                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'olx', 'pending_human')}
+                                          disabled={enhancedStatusUpdateMutation.isPending}
+                                        >
+                                          Manual Review
+                                        </Button>
                                       </div>
                                     </div>
 
@@ -466,28 +547,42 @@ export default function AdminDashboard() {
                                         )}
                                       </div>
                                       <div className="flex gap-1">
-                                        {listing.quikrStatus !== 'posted' && (
-                                          <Button 
-                                            size="sm" 
-                                            variant="outline"
-                                            className="text-xs px-2 py-1 h-6"
-                                            onClick={() => handleUpdatePosting(listing.id, 'quikr', 'posted')}
-                                            disabled={updatePostingMutation.isPending}
-                                          >
-                                            Mark Posted
-                                          </Button>
-                                        )}
-                                        {listing.quikrStatus !== 'failed' && (
-                                          <Button 
-                                            size="sm" 
-                                            variant="outline"
-                                            className="text-xs px-2 py-1 h-6"
-                                            onClick={() => handleUpdatePosting(listing.id, 'quikr', 'failed')}
-                                            disabled={updatePostingMutation.isPending}
-                                          >
-                                            Mark Failed
-                                          </Button>
-                                        )}
+                                        <Button 
+                                          size="sm" 
+                                          variant="outline"
+                                          className="text-xs px-2 py-1 h-6"
+                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'quikr', 'posted')}
+                                          disabled={enhancedStatusUpdateMutation.isPending}
+                                        >
+                                          Mark Posted
+                                        </Button>
+                                        <Button 
+                                          size="sm" 
+                                          variant="outline"
+                                          className="text-xs px-2 py-1 h-6"
+                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'quikr', 'failed')}
+                                          disabled={enhancedStatusUpdateMutation.isPending}
+                                        >
+                                          Mark Failed
+                                        </Button>
+                                        <Button 
+                                          size="sm" 
+                                          variant="outline"
+                                          className="text-xs px-2 py-1 h-6"
+                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'quikr', 'pending')}
+                                          disabled={enhancedStatusUpdateMutation.isPending}
+                                        >
+                                          Reset Pending
+                                        </Button>
+                                        <Button 
+                                          size="sm" 
+                                          variant="outline"
+                                          className="text-xs px-2 py-1 h-6"
+                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'quikr', 'pending_human')}
+                                          disabled={enhancedStatusUpdateMutation.isPending}
+                                        >
+                                          Manual Review
+                                        </Button>
                                       </div>
                                     </div>
 
@@ -507,28 +602,42 @@ export default function AdminDashboard() {
                                         )}
                                       </div>
                                       <div className="flex gap-1">
-                                        {listing.facebookStatus !== 'posted' && (
-                                          <Button 
-                                            size="sm" 
-                                            variant="outline"
-                                            className="text-xs px-2 py-1 h-6"
-                                            onClick={() => handleUpdatePosting(listing.id, 'facebook', 'posted')}
-                                            disabled={updatePostingMutation.isPending}
-                                          >
-                                            Mark Posted
-                                          </Button>
-                                        )}
-                                        {listing.facebookStatus !== 'failed' && (
-                                          <Button 
-                                            size="sm" 
-                                            variant="outline"
-                                            className="text-xs px-2 py-1 h-6"
-                                            onClick={() => handleUpdatePosting(listing.id, 'facebook', 'failed')}
-                                            disabled={updatePostingMutation.isPending}
-                                          >
-                                            Mark Failed
-                                          </Button>
-                                        )}
+                                        <Button 
+                                          size="sm" 
+                                          variant="outline"
+                                          className="text-xs px-2 py-1 h-6"
+                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'facebook', 'posted')}
+                                          disabled={enhancedStatusUpdateMutation.isPending}
+                                        >
+                                          Mark Posted
+                                        </Button>
+                                        <Button 
+                                          size="sm" 
+                                          variant="outline"
+                                          className="text-xs px-2 py-1 h-6"
+                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'facebook', 'failed')}
+                                          disabled={enhancedStatusUpdateMutation.isPending}
+                                        >
+                                          Mark Failed
+                                        </Button>
+                                        <Button 
+                                          size="sm" 
+                                          variant="outline"
+                                          className="text-xs px-2 py-1 h-6"
+                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'facebook', 'pending')}
+                                          disabled={enhancedStatusUpdateMutation.isPending}
+                                        >
+                                          Reset Pending
+                                        </Button>
+                                        <Button 
+                                          size="sm" 
+                                          variant="outline"
+                                          className="text-xs px-2 py-1 h-6"
+                                          onClick={() => handleEnhancedStatusUpdate(listing.id, 'facebook', 'pending_human')}
+                                          disabled={enhancedStatusUpdateMutation.isPending}
+                                        >
+                                          Manual Review
+                                        </Button>
                                       </div>
                                     </div>
                                   </div>
@@ -613,8 +722,8 @@ export default function AdminDashboard() {
                                   <Button 
                                     size="sm" 
                                     variant="default"
-                                    onClick={() => handleUpdatePosting(listing.id, 'olx', 'posted')}
-                                    disabled={updatePostingMutation.isPending}
+                                    onClick={() => handleEnhancedStatusUpdate(listing.id, 'olx', 'posted')}
+                                    disabled={enhancedStatusUpdateMutation.isPending}
                                   >
                                     Mark OLX Posted
                                   </Button>
@@ -623,8 +732,8 @@ export default function AdminDashboard() {
                                   <Button 
                                     size="sm" 
                                     variant="default"
-                                    onClick={() => handleUpdatePosting(listing.id, 'quikr', 'posted')}
-                                    disabled={updatePostingMutation.isPending}
+                                    onClick={() => handleEnhancedStatusUpdate(listing.id, 'quikr', 'posted')}
+                                    disabled={enhancedStatusUpdateMutation.isPending}
                                   >
                                     Mark Quikr Posted
                                   </Button>
@@ -633,8 +742,8 @@ export default function AdminDashboard() {
                                   <Button 
                                     size="sm" 
                                     variant="default"
-                                    onClick={() => handleUpdatePosting(listing.id, 'facebook', 'posted')}
-                                    disabled={updatePostingMutation.isPending}
+                                    onClick={() => handleEnhancedStatusUpdate(listing.id, 'facebook', 'posted')}
+                                    disabled={enhancedStatusUpdateMutation.isPending}
                                   >
                                     Mark Facebook Posted
                                   </Button>

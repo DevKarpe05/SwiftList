@@ -570,6 +570,109 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  // Enhanced admin-only marketplace operations
+  async adminUpdateListingStatus(
+    listingId: string, 
+    platform: 'olx' | 'quikr' | 'facebook', 
+    status: 'pending' | 'posted' | 'failed' | 'pending_human',
+    adminId: string,
+    url?: string,
+    failureCode?: string,
+    failureReason?: string,
+    allowOverwrite?: boolean
+  ): Promise<void> {
+    console.log(`Admin ${adminId} updating listing ${listingId} on ${platform}: ${status}`);
+    
+    if (!db || !dbConnected) {
+      console.log(`In-memory adminUpdateListingStatus: ${listingId} -> ${platform}: ${status}`);
+      const listing = inMemoryStorage.listings.get(listingId);
+      if (listing) {
+        if (platform === 'olx') {
+          listing.olxStatus = status;
+          if (url !== undefined) listing.olxUrl = url;
+          if (failureCode) listing.olxFailureCode = failureCode;
+          if (failureReason) listing.olxFailureReason = failureReason;
+          if (!allowOverwrite) {
+            listing.olxAttempts = (listing.olxAttempts || 0) + 1;
+            listing.olxLastAttempt = new Date();
+          }
+        } else if (platform === 'quikr') {
+          listing.quikrStatus = status;
+          if (url !== undefined) listing.quikrUrl = url;
+          if (failureCode) listing.quikrFailureCode = failureCode;
+          if (failureReason) listing.quikrFailureReason = failureReason;
+          if (!allowOverwrite) {
+            listing.quikrAttempts = (listing.quikrAttempts || 0) + 1;
+            listing.quikrLastAttempt = new Date();
+          }
+        } else if (platform === 'facebook') {
+          listing.facebookStatus = status;
+          if (url !== undefined) listing.facebookUrl = url;
+          if (failureCode) listing.facebookFailureCode = failureCode;
+          if (failureReason) listing.facebookFailureReason = failureReason;
+          if (!allowOverwrite) {
+            listing.facebookAttempts = (listing.facebookAttempts || 0) + 1;
+            listing.facebookLastAttempt = new Date();
+          }
+        }
+        listing.updatedAt = new Date();
+        inMemoryStorage.listings.set(listingId, listing);
+      }
+      return;
+    }
+    
+    try {
+      const updates: any = { updatedAt: new Date() };
+      
+      if (platform === 'olx') {
+        updates.olxStatus = status;
+        if (url !== undefined) updates.olxUrl = url;
+        if (failureCode) updates.olxFailureCode = failureCode;
+        if (failureReason) updates.olxFailureReason = failureReason;
+        
+        if (!allowOverwrite) {
+          const listing = await db.select().from(listings).where(eq(listings.id, listingId));
+          if (listing[0]) {
+            updates.olxAttempts = (listing[0].olxAttempts || 0) + 1;
+            updates.olxLastAttempt = new Date();
+          }
+        }
+      } else if (platform === 'quikr') {
+        updates.quikrStatus = status;
+        if (url !== undefined) updates.quikrUrl = url;
+        if (failureCode) updates.quikrFailureCode = failureCode;
+        if (failureReason) updates.quikrFailureReason = failureReason;
+        
+        if (!allowOverwrite) {
+          const listing = await db.select().from(listings).where(eq(listings.id, listingId));
+          if (listing[0]) {
+            updates.quikrAttempts = (listing[0].quikrAttempts || 0) + 1;
+            updates.quikrLastAttempt = new Date();
+          }
+        }
+      } else if (platform === 'facebook') {
+        updates.facebookStatus = status;
+        if (url !== undefined) updates.facebookUrl = url;
+        if (failureCode) updates.facebookFailureCode = failureCode;
+        if (failureReason) updates.facebookFailureReason = failureReason;
+        
+        if (!allowOverwrite) {
+          const listing = await db.select().from(listings).where(eq(listings.id, listingId));
+          if (listing[0]) {
+            updates.facebookAttempts = (listing[0].facebookAttempts || 0) + 1;
+            updates.facebookLastAttempt = new Date();
+          }
+        }
+      }
+      
+      await db.update(listings).set(updates).where(eq(listings.id, listingId));
+      console.log(`✅ Admin updated ${platform} status for listing ${listingId} to ${status}`);
+    } catch (error) {
+      console.error("Database error in adminUpdateListingStatus:", error);
+      throw error;
+    }
+  }
+
   // Marketplace operations
   async updateListingStatus(
     listingId: string, 
