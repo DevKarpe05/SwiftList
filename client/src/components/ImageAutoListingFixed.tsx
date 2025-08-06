@@ -761,7 +761,7 @@ export default function ImageAutoListingFixed() {
                         AI Price Recommendations
                       </h4>
                       
-                      <div className="grid grid-cols-4 gap-2 mb-4">
+                      <div className="grid grid-cols-3 gap-3 mb-4">
                         {/* Quick Sale */}
                         <button
                           onClick={() => {
@@ -769,111 +769,112 @@ export default function ImageAutoListingFixed() {
                             setSelectedPriceType('quick');
                             setIsCustomPrice(false);
                           }}
-                          className={`p-3 rounded-lg text-center transition-all ${
+                          className={`p-4 rounded-lg text-center transition-all ${
                             selectedPriceType === 'quick' && !isCustomPrice
                               ? 'bg-red-100 border-2 border-red-300 shadow-md' 
                               : 'bg-white border border-slate-200 hover:bg-red-50'
                           }`}
                         >
-                          <div className="text-sm font-bold text-slate-900">₹{listingData.pricing.quickPrice?.toLocaleString()}</div>
-                          <div className="text-xs text-slate-600">Quick Sale</div>
-                          <div className="text-xs text-red-600 font-medium">Fast Cash</div>
+                          <div className="text-lg font-bold text-slate-900">₹{listingData.pricing.quickPrice?.toLocaleString()}</div>
+                          <div className="text-sm text-slate-600 font-medium">Fast Cash</div>
+                          <div className="text-xs text-red-600">Sell within 1-2 days</div>
                         </button>
 
-                        {/* Balanced */}
+                        {/* Market Price */}
                         <button
                           onClick={() => {
                             setSelectedPrice(listingData.pricing.medianPrice);
                             setSelectedPriceType('balanced');
                             setIsCustomPrice(false);
                           }}
-                          className={`p-3 rounded-lg text-center transition-all ${
+                          className={`p-4 rounded-lg text-center transition-all ${
                             selectedPriceType === 'balanced' && !isCustomPrice
                               ? 'bg-blue-100 border-2 border-blue-300 shadow-md' 
                               : 'bg-white border border-slate-200 hover:bg-blue-50'
                           }`}
                         >
-                          <div className="text-sm font-bold text-slate-900">₹{listingData.pricing.medianPrice?.toLocaleString()}</div>
-                          <div className="text-xs text-slate-600">Balanced</div>
-                          <div className="text-xs text-blue-600 font-medium">Market Rate</div>
+                          <div className="text-lg font-bold text-slate-900">₹{listingData.pricing.medianPrice?.toLocaleString()}</div>
+                          <div className="text-sm text-slate-600 font-medium">Market Price</div>
+                          <div className="text-xs text-blue-600">Sell within 3-5 days</div>
                         </button>
 
-                        {/* Maximum */}
+                        {/* Best Value */}
                         <button
                           onClick={() => {
                             setSelectedPrice(listingData.pricing.maxPrice);
                             setSelectedPriceType('max');
                             setIsCustomPrice(false);
                           }}
-                          className={`p-3 rounded-lg text-center transition-all ${
+                          className={`p-4 rounded-lg text-center transition-all ${
                             selectedPriceType === 'max' && !isCustomPrice
                               ? 'bg-green-100 border-2 border-green-300 shadow-md' 
                               : 'bg-white border border-slate-200 hover:bg-green-50'
                           }`}
                         >
-                          <div className="text-sm font-bold text-slate-900">₹{listingData.pricing.maxPrice?.toLocaleString()}</div>
-                          <div className="text-xs text-slate-600">Maximum</div>
-                          <div className="text-xs text-green-600 font-medium">Best Value</div>
-                        </button>
-
-                        {/* Custom Price */}
-                        <button
-                          onClick={() => {
-                            setIsCustomPrice(true);
-                            setSelectedPriceType('custom');
-                          }}
-                          className={`p-3 rounded-lg text-center transition-all ${
-                            isCustomPrice
-                              ? 'bg-purple-100 border-2 border-purple-300 shadow-md' 
-                              : 'bg-white border border-slate-200 hover:bg-purple-50'
-                          }`}
-                        >
-                          <div className="text-sm font-bold text-slate-900">Custom</div>
-                          <div className="text-xs text-slate-600">Set Your</div>
-                          <div className="text-xs text-purple-600 font-medium">Own Price</div>
+                          <div className="text-lg font-bold text-slate-900">₹{listingData.pricing.maxPrice?.toLocaleString()}</div>
+                          <div className="text-sm text-slate-600 font-medium">Best Value</div>
+                          <div className="text-xs text-green-600">Sell within 1-2 weeks</div>
                         </button>
                       </div>
 
-                      {/* Custom Price Input */}
-                      {isCustomPrice && (
-                        <div className="mb-4 p-3 bg-purple-50 rounded-lg">
-                          <Label htmlFor="custom-price" className="text-sm font-medium text-slate-700 mb-2 block">
-                            Enter Your Price
-                          </Label>
-                          <div className="flex items-center gap-2">
-                            <span className="text-lg font-bold text-slate-700">₹</span>
-                            <Input
-                              id="custom-price"
-                              type="number"
-                              value={customPrice}
-                              onChange={(e) => {
-                                setCustomPrice(e.target.value);
-                                const price = parseInt(e.target.value) || 0;
-                                setSelectedPrice(price);
-                              }}
-                              placeholder="Enter amount..."
-                              className="flex-1"
-                            />
-                          </div>
-                          <p className="text-xs text-slate-500 mt-1">
-                            Set your own price based on condition, urgency, or market knowledge
-                          </p>
-                        </div>
-                      )}
-
                       <div className="text-center">
-                        <div className="text-2xl font-bold text-slate-900">
-                          Selected: ₹{selectedPrice.toLocaleString()}
+                        <div className="flex items-center justify-center gap-3">
+                          <div className="text-2xl font-bold text-slate-900">
+                            Selected: ₹{selectedPrice.toLocaleString()}
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setIsCustomPrice(true);
+                              setCustomPrice(selectedPrice.toString());
+                              setSelectedPriceType('custom');
+                            }}
+                            className="text-xs"
+                          >
+                            Edit Price
+                          </Button>
                         </div>
-                        <p className="text-sm text-slate-600">
-                          {selectedPriceType === 'quick' && 'Quick Sale - Sell faster with competitive pricing'}
-                          {selectedPriceType === 'balanced' && 'Balanced - Fair market price for steady sales'}
-                          {selectedPriceType === 'max' && 'Maximum - Get the best possible value'}
+                        <p className="text-sm text-slate-600 mt-2">
+                          {selectedPriceType === 'quick' && 'Fast Cash - Get money quickly, typically sells within 1-2 days'}
+                          {selectedPriceType === 'balanced' && 'Market Price - Fair value pricing, typically sells within 3-5 days'}
+                          {selectedPriceType === 'max' && 'Best Value - Maximum return on investment, may take 1-2 weeks to sell'}
                           {selectedPriceType === 'custom' && 'Custom Price - Your personalized pricing strategy'}
                         </p>
-                        {isCustomPrice && selectedPrice > 0 && (
-                          <div className="mt-2 text-xs text-purple-600">
-                            You've set a custom price of ₹{selectedPrice.toLocaleString()}
+                        {isCustomPrice && (
+                          <div className="mt-3 p-3 bg-slate-50 rounded-lg">
+                            <Label htmlFor="custom-price-edit" className="text-sm font-medium text-slate-700 mb-2 block">
+                              Edit Your Price
+                            </Label>
+                            <div className="flex items-center gap-2">
+                              <span className="text-lg font-bold text-slate-700">₹</span>
+                              <Input
+                                id="custom-price-edit"
+                                type="number"
+                                value={customPrice}
+                                onChange={(e) => {
+                                  setCustomPrice(e.target.value);
+                                  const price = parseInt(e.target.value) || 0;
+                                  setSelectedPrice(price);
+                                }}
+                                placeholder="Enter amount..."
+                                className="flex-1"
+                              />
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setIsCustomPrice(false);
+                                  setSelectedPriceType('balanced');
+                                  setSelectedPrice(listingData.pricing.medianPrice);
+                                }}
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                            <p className="text-xs text-slate-500 mt-1">
+                              Set your own price based on condition, urgency, or market knowledge
+                            </p>
                           </div>
                         )}
                       </div>
