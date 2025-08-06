@@ -25,7 +25,7 @@ import {
   type Sale,
   type SaleWithDetails,
 } from "@shared/schema";
-import { eq, desc, and, or } from "drizzle-orm";
+import { eq, desc, and, or, isNull } from "drizzle-orm";
 
 // Import db with optimized connection handling
 let db: any = null;
@@ -109,6 +109,7 @@ export interface IStorage {
   // Sales operations
   createSale(sale: InsertSale): Promise<Sale>;
   getSalesByUserId(userId: string): Promise<SaleWithDetails[]>;
+  getSalesByListingId(listingId: string): Promise<Sale[]>;
   getAllSales(): Promise<SaleWithDetails[]>;
   getPendingPayouts(): Promise<SaleWithDetails[]>;
   updateSalePayoutStatus(saleId: string, payoutData: {
@@ -119,6 +120,7 @@ export interface IStorage {
     payoutDate: Date;
     payoutNotes?: string;
   }): Promise<Sale>;
+  deleteSale(saleId: string): Promise<void>;
 
   // Admin logging operations
   createListingCreationLog(log: InsertListingCreationLog): Promise<void>;
@@ -275,7 +277,7 @@ export class DatabaseStorage implements IStorage {
       const userListings = await db
         .select()
         .from(listings)
-        .where(eq(listings.userId, userId))
+        .where(and(eq(listings.userId, userId), or(eq(listings.isSold, false), isNull(listings.isSold))))
         .orderBy(desc(listings.createdAt));
 
       const listingsWithSuggestions: ListingWithSuggestions[] = [];
@@ -906,6 +908,7 @@ export class DatabaseStorage implements IStorage {
         .select()
         .from(listings)
         .innerJoin(users, eq(listings.userId, users.id))
+        .where(or(eq(listings.isSold, false), isNull(listings.isSold)))
         .orderBy(desc(listings.createdAt));
       
       const listingsWithDetails: ListingWithDetails[] = [];
@@ -1347,6 +1350,25 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  async getSalesByListingId(listingId: string): Promise<Sale[]> {
+    if (!db || !dbConnected) {
+      console.warn("Database not available for getSalesByListingId");
+      return [];
+    }
+    
+    try {
+      const listingSales = await db
+        .select()
+        .from(sales)
+        .where(eq(sales.listingId, listingId));
+      
+      return listingSales;
+    } catch (error) {
+      console.error("Database error in getSalesByListingId:", error);
+      return [];
+    }
+  }
+
   async updateSalePayoutStatus(saleId: string, payoutData: {
     payoutStatus: 'paid';
     payoutMethod: 'upi' | 'paypal';
@@ -1372,6 +1394,19 @@ export class DatabaseStorage implements IStorage {
       return updatedSale;
     } catch (error) {
       console.error("Database error in updateSalePayoutStatus:", error);
+      throw error;
+    }
+  }
+
+  async deleteSale(saleId: string): Promise<void> {
+    if (!db || !dbConnected) {
+      throw new Error("Database not available for sale deletion");
+    }
+    
+    try {
+      await db.delete(sales).where(eq(sales.id, saleId));
+    } catch (error) {
+      console.error("Database error in deleteSale:", error);
       throw error;
     }
   }

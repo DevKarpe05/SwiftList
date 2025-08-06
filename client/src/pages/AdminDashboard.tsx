@@ -369,6 +369,30 @@ export default function AdminDashboard() {
     },
   });
 
+  // Undo Sale Mutation
+  const undoSaleMutation = useMutation({
+    mutationFn: async (saleId: string) => {
+      return apiRequest('DELETE', `/api/admin/sales/${saleId}/undo`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/sales'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/pending-payouts'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/listings'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/messages/unread-count'] });
+      toast({
+        title: "Success",
+        description: "Sale undone and listing restored successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to undo sale",
+        variant: "destructive",
+      });
+    },
+  });
+
   // Enhanced status update handler that can handle any status change
   const handleEnhancedStatusUpdate = (listingId: string, platform: string, status: 'posted' | 'failed' | 'pending' | 'pending_human') => {
     let postingUrl: string | undefined;
@@ -462,6 +486,22 @@ export default function AdminDashboard() {
   const onPayoutSubmit = (data: PayoutFormData) => {
     if (!selectedSale) return;
     completePayoutMutation.mutate({ ...data, saleId: selectedSale.id });
+  };
+
+  // Handle undo sale with confirmation
+  const handleUndoSale = (sale: Sale) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to undo the sale for "${sale.listing.title}"?\n\n` +
+      `This will:\n` +
+      `- Delete the sale record\n` +
+      `- Restore the listing to active status\n` +
+      `- Send a notification to the user\n\n` +
+      `This action cannot be reversed if payout has been processed.`
+    );
+    
+    if (confirmed) {
+      undoSaleMutation.mutate(sale.id);
+    }
   };
 
 
@@ -1181,6 +1221,17 @@ export default function AdminDashboard() {
                                     <MessageCircle className="w-4 h-4 mr-2" />
                                     Message User
                                   </Button>
+                                  {sale.payoutStatus === 'pending' && (
+                                    <Button
+                                      size="sm"
+                                      variant="destructive"
+                                      onClick={() => handleUndoSale(sale)}
+                                      disabled={undoSaleMutation.isPending}
+                                    >
+                                      <RotateCcw className="w-4 h-4 mr-2" />
+                                      Undo Sale
+                                    </Button>
+                                  )}
                                 </div>
                               </div>
                             </div>
@@ -1297,6 +1348,15 @@ export default function AdminDashboard() {
                                   >
                                     <MessageCircle className="w-4 h-4 mr-2" />
                                     Request Payment Details
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="destructive"
+                                    onClick={() => handleUndoSale(sale)}
+                                    disabled={undoSaleMutation.isPending}
+                                  >
+                                    <RotateCcw className="w-4 h-4 mr-2" />
+                                    Undo Sale
                                   </Button>
                                 </div>
                               </div>

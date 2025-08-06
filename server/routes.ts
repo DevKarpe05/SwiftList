@@ -1752,6 +1752,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Listing not found" });
       }
 
+      // Check if this item has already been sold
+      const existingSales = await storage.getSalesByListingId(listingId);
+      if (existingSales && existingSales.length > 0) {
+        return res.status(400).json({ message: "This item has already been marked as sold" });
+      }
+
       // Create sale record
       const saleData = {
         listingId,
@@ -1763,6 +1769,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       const sale = await storage.createSale(saleData);
+
+      // Mark listing as sold (hidden from active listings)
+      await storage.updateListing(listingId, { 
+        isSold: true,
+        soldAt: new Date(),
+        updatedAt: new Date()
+      });
 
       // Send message to user requesting payout information
       await storage.createMessage({
@@ -1906,6 +1919,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Admin complete payout error:", error);
       res.status(500).json({ message: "Failed to complete payout" });
+    }
+  });
+
+  // Admin: Undo sale (restore listing)
+  app.delete('/api/admin/sales/:saleId/undo', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { saleId } = req.params;
+      const adminId = req.user.id;
+
+      // Get sale details first
+      const allSales = await storage.getAllSales();
+      const sale = allSales.find(s => s.id === saleId);
+      
+      if (!sale) {
+        return res.status(404).json({ message: "Sale not found" });
+      }
+
+      // Check if payout has already been processed
+      if (sale.payoutStatus === 'paid') {
+        return res.status(400).json({ message: "Cannot undo sale - payout has already been processed" });
+      }
+
+      // Delete the sale record
+      await storage.deleteSale(saleId);
+
+      // Mark listing as not sold (restore to active listings)
+      await storage.updateListing(sale.listingId, { 
+        isSold: false,
+        soldAt: null,
+        updatedAt: new Date()
+      });
+
+      // Send message to user notifying about the change
+      await storage.createMessage({
+        fromUserId: adminId,
+        toUserId: sale.userId,
+        subject: `Update about your listing`,
+        message: `There was an update regarding your item "${sale.listing.title}". The sale status has been revised and your listing is now active again. If you have any questions, please contact support.`,
+        listingId: sale.listingId,
+        messageType: 'general',
+        isSystemMessage: true,
+      });
+
+      res.json({ message: "Sale successfully undone and listing restored" });
+    } catch (error) {
+      console.error("Admin undo sale error:", error);
+      res.status(500).json({ message: "Failed to undo sale" });
     }
   });
 

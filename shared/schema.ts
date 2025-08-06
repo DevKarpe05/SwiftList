@@ -79,6 +79,8 @@ export const listings = pgTable("listings", {
   medianPrice: decimal("median_price", { precision: 10, scale: 2 }),
   quickPrice: decimal("quick_price", { precision: 10, scale: 2 }),
   maxPrice: decimal("max_price", { precision: 10, scale: 2 }),
+  isSold: boolean("is_sold").default(false),
+  soldAt: timestamp("sold_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
