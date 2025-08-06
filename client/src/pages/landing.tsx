@@ -68,9 +68,6 @@ export default function Landing() {
               <span className="text-xl font-bold text-slate-900">FlipBot</span>
             </div>
             <div className="flex items-center space-x-4">
-              <Button variant="outline" size="sm">
-                Watch Demo
-              </Button>
               <Button onClick={handleGoogleLogin} className="flipbot-gradient">
                 Sign Up Free
               </Button>
