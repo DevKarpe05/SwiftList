@@ -224,6 +224,23 @@ export default function Landing() {
                           {isLoading ? "Logging in..." : "Log In"}
                         </Button>
                         
+                        <div className="flex items-center">
+                          <Separator className="flex-1" />
+                          <span className="px-3 text-slate-500 text-sm">or</span>
+                          <Separator className="flex-1" />
+                        </div>
+                        
+                        <Button 
+                          type="button"
+                          onClick={handleGoogleLogin} 
+                          variant="outline" 
+                          className="w-full h-12 text-left justify-start border-slate-300 hover:bg-slate-50"
+                          size="lg"
+                        >
+                          <SiGoogle className="w-5 h-5 mr-3 text-red-500" />
+                          Continue with Google
+                        </Button>
+                        
                         <Button 
                           type="button"
                           variant="outline" 
