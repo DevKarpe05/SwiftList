@@ -94,6 +94,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     return res.status(401).json({ message: "Unauthorized" });
   };
 
+  // Admin authentication middleware
+  const isAdmin = (req: any, res: any, next: any) => {
+    if (req.isAuthenticated() && req.user && req.user.isAdmin) {
+      return next();
+    }
+    return res.status(403).json({ message: "Admin access required" });
+  };
+
   // Auth routes - compatible with both Google and email auth
   app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
     try {
@@ -105,6 +113,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         firstName: user.firstName,
         lastName: user.lastName,
         profileImageUrl: user.profileImageUrl,
+        isAdmin: user.isAdmin || false,
       });
     } catch (error) {
       console.error("Error fetching user:", error);
@@ -121,6 +130,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       res.json({ message: "Logged out successfully" });
     });
+  });
+
+  // Admin login route
+  app.post('/api/auth/admin/login', async (req, res) => {
+    try {
+      const { email, password } = req.body;
+      
+      // Validate credentials - admin login hardcoded for security
+      if (email !== 'admin@flipbot.com' || password !== 'flipbot2024admin') {
+        return res.status(401).json({ message: "Invalid admin credentials" });
+      }
+
+      // Get admin user from database
+      const adminUser = await storage.getUserByEmail(email);
+      if (!adminUser || !adminUser.isAdmin) {
+        return res.status(403).json({ message: "Admin access denied" });
+      }
+
+      // Login the admin user
+      req.login(adminUser, (err) => {
+        if (err) {
+          console.error("Admin login error:", err);
+          return res.status(500).json({ message: "Admin login failed" });
+        }
+        res.json({ message: "Admin login successful", user: adminUser });
+      });
+    } catch (error) {
+      console.error("Admin login error:", error);
+      res.status(500).json({ message: "Admin login failed" });
+    }
   });
 
   // Test scraping endpoint (public for demonstration)
@@ -1340,8 +1379,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Admin routes for listing creation logs (dev access only)
-  app.get('/api/admin/creation-logs', isAuthenticated, async (req: any, res) => {
+  // Admin routes for listing creation logs (admin access only)
+  app.get('/api/admin/creation-logs', isAuthenticated, isAdmin, async (req: any, res) => {
     try {
       const logs = await storage.getAllListingCreationLogs();
       res.json(logs);

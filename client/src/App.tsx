@@ -8,6 +8,7 @@ import Landing from "@/pages/landing";
 import Home from "@/pages/home";
 import { EnhancePage } from "@/pages/enhance";
 import AdminPage from "@/pages/admin";
+import AdminLogin from "@/pages/admin-login";
 
 import { useAuth } from "@/hooks/useAuth";
 
@@ -17,12 +18,16 @@ function Router() {
   return (
     <Switch>
       {isLoading || !isAuthenticated ? (
-        <Route path="/" component={Landing} />
+        <>
+          <Route path="/" component={Landing} />
+          <Route path="/admin-login" component={AdminLogin} />
+        </>
       ) : (
         <>
           <Route path="/" component={Home} />
           <Route path="/enhance" component={EnhancePage} />
           <Route path="/admin" component={AdminPage} />
+          <Route path="/admin-login" component={AdminLogin} />
         </>
       )}
       <Route component={NotFound} />

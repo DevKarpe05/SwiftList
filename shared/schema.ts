@@ -36,6 +36,7 @@ export const users = pgTable("users", {
   profileImageUrl: varchar("profile_image_url"),
   authProvider: varchar("auth_provider", { length: 20 }).default("email"), // "google", "replit", "email"
   providerId: varchar("provider_id"), // OAuth provider ID
+  isAdmin: boolean("is_admin").default(false),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

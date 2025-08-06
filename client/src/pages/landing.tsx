@@ -515,9 +515,18 @@ export default function Landing() {
             </div>
             <span className="text-xl font-bold">FlipBot</span>
           </div>
-          <p className="text-slate-400">
+          <p className="text-slate-400 mb-4">
             AI-powered resale platform for smarter selling
           </p>
+          <div className="text-center">
+            <Button 
+              variant="link" 
+              onClick={() => window.location.href = "/admin-login"}
+              className="text-slate-500 hover:text-slate-300 text-sm"
+            >
+              Admin Login
+            </Button>
+          </div>
         </div>
       </footer>
     </div>
