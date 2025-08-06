@@ -89,28 +89,27 @@ export async function setupGoogleAuth(app: Express) {
         
         if (existingUser) {
           // If user exists with email auth, update their OAuth info while preserving password
-          if (existingUser.authProvider === "email") {
+          if ((existingUser.authProvider === "email" || existingUser.authProvider === "hybrid") && existingUser.password) {
             user = await storage.updateUser(existingUser.id, {
               firstName: userData.firstName || existingUser.firstName,
               lastName: userData.lastName || existingUser.lastName,
               profileImageUrl: userData.profileImageUrl || existingUser.profileImageUrl,
               providerId: userData.id,
-              // Don't change authProvider to maintain email login capability
+              authProvider: "hybrid", // Mark as supporting both methods
             });
           } else {
             // Existing OAuth user, update their info
-            user = await storage.upsertUser({
-              email: userData.email,
-              firstName: userData.firstName,
-              lastName: userData.lastName,
-              profileImageUrl: userData.profileImageUrl,
-              authProvider: "google",
+            user = await storage.updateUser(existingUser.id, {
+              firstName: userData.firstName || existingUser.firstName,
+              lastName: userData.lastName || existingUser.lastName,
+              profileImageUrl: userData.profileImageUrl || existingUser.profileImageUrl,
               providerId: userData.id,
+              authProvider: "google",
             });
           }
         } else {
           // New user, create with Google OAuth
-          user = await storage.upsertUser({
+          user = await storage.createUser({
             email: userData.email,
             firstName: userData.firstName,
             lastName: userData.lastName,

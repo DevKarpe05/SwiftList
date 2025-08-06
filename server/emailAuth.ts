@@ -36,6 +36,11 @@ export function setupEmailAuth(app: Express) {
           return done(null, false, { message: 'Invalid email or password' });
         }
 
+        // Allow login for users with email or hybrid auth provider
+        if (user.authProvider !== "email" && user.authProvider !== "hybrid") {
+          return done(null, false, { message: 'Invalid email or password' });
+        }
+
         const isValid = await comparePasswords(password, user.password);
         if (!isValid) {
           return done(null, false, { message: 'Invalid email or password' });
@@ -67,12 +72,13 @@ export function setupEmailAuth(app: Express) {
       if (existingUser) {
         // If user exists with OAuth provider, allow them to add password for email auth
         if (existingUser.authProvider !== "email" && !existingUser.password) {
-          // Update existing OAuth user to also support email auth
+          // Update existing OAuth user to also support email auth (hybrid account)
           const hashedPassword = await hashPassword(password);
           const updatedUser = await storage.updateUser(existingUser.id, {
             password: hashedPassword,
             firstName: firstName || existingUser.firstName,
             lastName: lastName || existingUser.lastName,
+            authProvider: "hybrid", // Mark as supporting both methods
           });
           
           // Log the user in
