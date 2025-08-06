@@ -1667,16 +1667,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid status" });
       }
 
-      // Use the enhanced admin method with overwrite capability
-      await storage.adminUpdateListingStatus(
+      // Update listing status using the correct method
+      await storage.updateListingStatus(
         listingId,
         platform as 'olx' | 'quikr' | 'facebook',
         status,
-        adminId,
         postingUrl,
-        undefined,
-        failureReason,
-        true // Allow overwrite of existing status
+        undefined, // failureCode
+        failureReason
       );
 
       // Get listing details for messaging

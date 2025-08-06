@@ -435,15 +435,15 @@ export class OptimizedStorageService implements IOptimizedStorage {
       const userMessages = await db
         .select()
         .from(messages)
-        .where(or(eq(messages.senderId, userId), eq(messages.receiverId, userId)))
+        .where(or(eq(messages.fromUserId, userId), eq(messages.toUserId, userId)))
         .orderBy(desc(messages.createdAt));
 
       // Simple approach - fetch user details separately to avoid complex JOINs
       const messagesWithUsers = await Promise.all(
         userMessages.map(async (message: any) => {
           const [sender, receiver] = await Promise.all([
-            message.senderId ? this.getUser(message.senderId) : Promise.resolve(null),
-            message.receiverId ? this.getUser(message.receiverId) : Promise.resolve(null)
+            message.fromUserId ? this.getUser(message.fromUserId) : Promise.resolve(null),
+            message.toUserId ? this.getUser(message.toUserId) : Promise.resolve(null)
           ]);
           
           return {
@@ -469,8 +469,8 @@ export class OptimizedStorageService implements IOptimizedStorage {
         .from(messages)
         .where(
           or(
-            and(eq(messages.senderId, userId1), eq(messages.receiverId, userId2)),
-            and(eq(messages.senderId, userId2), eq(messages.receiverId, userId1))
+            and(eq(messages.fromUserId, userId1), eq(messages.toUserId, userId2)),
+            and(eq(messages.fromUserId, userId2), eq(messages.toUserId, userId1))
           )
         )
         .orderBy(messages.createdAt);
@@ -478,8 +478,8 @@ export class OptimizedStorageService implements IOptimizedStorage {
       const messagesWithUsers = await Promise.all(
         conversationMessages.map(async (message: any) => {
           const [sender, receiver] = await Promise.all([
-            message.senderId ? this.getUser(message.senderId) : Promise.resolve(null),
-            message.receiverId ? this.getUser(message.receiverId) : Promise.resolve(null)
+            message.fromUserId ? this.getUser(message.fromUserId) : Promise.resolve(null),
+            message.toUserId ? this.getUser(message.toUserId) : Promise.resolve(null)
           ]);
           
           return {
@@ -502,7 +502,7 @@ export class OptimizedStorageService implements IOptimizedStorage {
     try {
       await db
         .update(messages)
-        .set({ isRead: true, readAt: new Date() })
+        .set({ isRead: true })
         .where(eq(messages.id, messageId));
     } catch (error) {
       console.error("Database error in markMessageAsRead:", error);
@@ -516,7 +516,7 @@ export class OptimizedStorageService implements IOptimizedStorage {
       const result = await db
         .select()
         .from(messages)
-        .where(and(eq(messages.receiverId, userId), eq(messages.isRead, false)));
+        .where(and(eq(messages.toUserId, userId), eq(messages.isRead, false)));
       return result.length;
     } catch (error) {
       console.error("Database error in getUnreadMessagesCount:", error);
