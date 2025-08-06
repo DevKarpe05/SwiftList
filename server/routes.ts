@@ -7,6 +7,7 @@ import fs from "fs";
 import { storage } from "./storage";
 import { setupGoogleAuth, isAuthenticated as isGoogleAuthenticated } from "./googleAuth";
 import { setupAuth as setupReplitAuth, isAuthenticated as isReplitAuthenticated } from "./replitAuth";
+import { setupEmailAuth } from "./emailAuth";
 import { copyService } from "./services/openai";
 import { platformRecommendationService } from "./services/platformRecommendation";
 import { ClipDropService } from "./services/clipdropService";
@@ -70,8 +71,9 @@ const upload = multer({
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Auth middleware - support both Google and Replit auth
+  // Auth middleware - support Google, Replit, and email/password auth
   await setupGoogleAuth(app);
+  setupEmailAuth(app);
   
   // Try to setup Replit auth (only if REPLIT_DOMAINS is available)
   try {
@@ -92,15 +94,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     return res.status(401).json({ message: "Unauthorized" });
   };
 
-  // Auth routes
+  // Auth routes - compatible with both Google and email auth
   app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
     try {
-      // req.user is already the full user object from database
-      res.json(req.user);
+      const user = req.user;
+      // Return consistent user data regardless of auth type
+      res.json({
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        profileImageUrl: user.profileImageUrl,
+      });
     } catch (error) {
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
     }
+  });
+
+  // Logout route
+  app.post('/api/auth/logout', (req, res) => {
+    req.logout((err) => {
+      if (err) {
+        console.error("Logout error:", err);
+        return res.status(500).json({ message: "Logout failed" });
+      }
+      res.json({ message: "Logged out successfully" });
+    });
   });
 
   // Test scraping endpoint (public for demonstration)

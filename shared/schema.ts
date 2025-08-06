@@ -26,13 +26,16 @@ export const sessions = pgTable(
 );
 
 // User storage table.
-// Updated for Google OAuth authentication
+// Updated to support both OAuth and email/password authentication
 export const users = pgTable("users", {
-  id: varchar("id").primaryKey(), // Google ID instead of UUID
-  email: varchar("email").unique(),
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: varchar("email").unique().notNull(),
+  password: varchar("password"), // Optional - null for OAuth users
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
+  authProvider: varchar("auth_provider", { length: 20 }).default("email"), // "google", "replit", "email"
+  providerId: varchar("provider_id"), // OAuth provider ID
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -116,8 +119,32 @@ export const insertTitleSuggestionSchema = createInsertSchema(titleSuggestions).
 });
 
 // Types
-export type UpsertUser = typeof users.$inferInsert;
+// User types and schemas
 export type User = typeof users.$inferSelect;
+export type InsertUser = typeof users.$inferInsert;
+export type UpsertUser = typeof users.$inferInsert;
+
+// User input schemas for API validation
+export const insertUserSchema = createInsertSchema(users).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  providerId: true,
+  authProvider: true
+});
+
+export const registerUserSchema = insertUserSchema.extend({
+  password: z.string().min(6, "Password must be at least 6 characters"),
+  confirmPassword: z.string()
+}).refine((data) => data.password === data.confirmPassword, {
+  message: "Passwords don't match",
+  path: ["confirmPassword"],
+});
+
+export const loginUserSchema = z.object({
+  email: z.string().email("Invalid email address"),
+  password: z.string().min(1, "Password is required")
+});
 export type InsertListing = z.infer<typeof insertListingSchema>;
 export type Listing = typeof listings.$inferSelect;
 export type InsertTitleSuggestion = z.infer<typeof insertTitleSuggestionSchema>;

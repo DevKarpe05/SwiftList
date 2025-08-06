@@ -3,6 +3,7 @@ import {
   listings,
   titleSuggestions,
   type User,
+  type InsertUser,
   type UpsertUser,
   type Listing,
   type InsertListing,
@@ -38,8 +39,9 @@ const inMemoryStorage = {
 // Interface for storage operations
 export interface IStorage {
   // User operations
-  // (IMPORTANT) these user operations are mandatory for Replit Auth.
   getUser(id: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  createUser(user: InsertUser): Promise<User>;
   upsertUser(user: UpsertUser): Promise<User>;
   
   // Listing operations
@@ -77,16 +79,8 @@ export class DatabaseStorage implements IStorage {
 
   async getUser(id: string): Promise<User | undefined> {
     if (!db || !dbConnected) {
-      console.warn("Database not available, returning mock user for:", id);
-      return {
-        id,
-        email: `user-${id}@mock.com`,
-        firstName: "Mock",
-        lastName: "User",
-        profileImageUrl: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      console.warn("Database not available for getUser:", id);
+      return undefined;
     }
     
     try {
@@ -98,14 +92,45 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    if (!db || !dbConnected) {
+      console.warn("Database not available for getUserByEmail:", email);
+      return undefined;
+    }
+    
+    try {
+      const [user] = await db.select().from(users).where(eq(users.email, email));
+      return user;
+    } catch (error) {
+      console.error("Database error in getUserByEmail:", error);
+      return undefined;
+    }
+  }
+
+  async createUser(userData: InsertUser): Promise<User> {
+    if (!db || !dbConnected) {
+      throw new Error("Database not available for user creation");
+    }
+    
+    try {
+      const [user] = await db
+        .insert(users)
+        .values({
+          ...userData,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .returning();
+      return user;
+    } catch (error) {
+      console.error("Database error in createUser:", error);
+      throw error;
+    }
+  }
+
   async upsertUser(userData: UpsertUser): Promise<User> {
     if (!db || !dbConnected) {
-      console.warn("Database not available, returning mock user for upsert:", userData.id);
-      return {
-        ...userData,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      } as User;
+      throw new Error("Database not available for user upsert");
     }
     
     try {
@@ -113,7 +138,7 @@ export class DatabaseStorage implements IStorage {
         .insert(users)
         .values(userData)
         .onConflictDoUpdate({
-          target: users.id,
+          target: users.email,
           set: {
             ...userData,
             updatedAt: new Date(),
@@ -123,12 +148,7 @@ export class DatabaseStorage implements IStorage {
       return user;
     } catch (error) {
       console.error("Database error in upsertUser:", error);
-      // Return the user data as if it was stored
-      return {
-        ...userData,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      } as User;
+      throw error;
     }
   }
 

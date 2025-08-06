@@ -1,16 +1,58 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Sparkles, Upload, Brain, Zap, TrendingUp, Shield } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Sparkles, Upload, Brain, Zap, TrendingUp, Shield, Mail, User } from "lucide-react";
 import { SiGoogle } from "react-icons/si";
+import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Landing() {
+  const [showEmailForm, setShowEmailForm] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [formData, setFormData] = useState({
+    firstName: "",
+    lastName: "",
+    email: "",
+    password: "",
+    confirmPassword: ""
+  });
+  const { toast } = useToast();
+
   const handleGoogleLogin = () => {
     window.location.href = "/api/auth/google";
   };
 
-  const handleReplitLogin = () => {
-    window.location.href = "/api/login";
+  const handleEmailSignup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+
+    try {
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(formData),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || "Registration failed");
+      }
+
+      // Registration successful, redirect to app
+      window.location.href = "/";
+    } catch (error) {
+      toast({
+        title: "Registration failed",
+        description: error instanceof Error ? error.message : "Please try again",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -76,30 +118,115 @@ export default function Landing() {
                   </p>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <Button 
-                    onClick={handleGoogleLogin} 
-                    variant="outline" 
-                    className="w-full h-12 text-left justify-start border-slate-300 hover:bg-slate-50"
-                    size="lg"
-                  >
-                    <SiGoogle className="w-5 h-5 mr-3 text-red-500" />
-                    Continue with Google
-                  </Button>
-                  
-                  <div className="flex items-center">
-                    <Separator className="flex-1" />
-                    <span className="px-3 text-slate-500 text-sm">or</span>
-                    <Separator className="flex-1" />
-                  </div>
-                  
-                  <Button 
-                    onClick={handleReplitLogin} 
-                    className="w-full h-12 flipbot-gradient"
-                    size="lg"
-                  >
-                    <Sparkles className="w-5 h-5 mr-2" />
-                    Continue with Email
-                  </Button>
+                  {!showEmailForm ? (
+                    <>
+                      <Button 
+                        onClick={handleGoogleLogin} 
+                        variant="outline" 
+                        className="w-full h-12 text-left justify-start border-slate-300 hover:bg-slate-50"
+                        size="lg"
+                      >
+                        <SiGoogle className="w-5 h-5 mr-3 text-red-500" />
+                        Continue with Google
+                      </Button>
+                      
+                      <div className="flex items-center">
+                        <Separator className="flex-1" />
+                        <span className="px-3 text-slate-500 text-sm">or</span>
+                        <Separator className="flex-1" />
+                      </div>
+                      
+                      <Button 
+                        onClick={() => setShowEmailForm(true)} 
+                        className="w-full h-12 flipbot-gradient"
+                        size="lg"
+                      >
+                        <Mail className="w-5 h-5 mr-2" />
+                        Continue with Email
+                      </Button>
+                    </>
+                  ) : (
+                    <form onSubmit={handleEmailSignup} className="space-y-4">
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <Label htmlFor="firstName">First Name</Label>
+                          <Input
+                            id="firstName"
+                            type="text"
+                            value={formData.firstName}
+                            onChange={(e) => setFormData(prev => ({ ...prev, firstName: e.target.value }))}
+                            placeholder="John"
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="lastName">Last Name</Label>
+                          <Input
+                            id="lastName"
+                            type="text"
+                            value={formData.lastName}
+                            onChange={(e) => setFormData(prev => ({ ...prev, lastName: e.target.value }))}
+                            placeholder="Doe"
+                          />
+                        </div>
+                      </div>
+                      
+                      <div>
+                        <Label htmlFor="email">Email</Label>
+                        <Input
+                          id="email"
+                          type="email"
+                          required
+                          value={formData.email}
+                          onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
+                          placeholder="john@example.com"
+                        />
+                      </div>
+                      
+                      <div>
+                        <Label htmlFor="password">Password</Label>
+                        <Input
+                          id="password"
+                          type="password"
+                          required
+                          value={formData.password}
+                          onChange={(e) => setFormData(prev => ({ ...prev, password: e.target.value }))}
+                          placeholder="At least 6 characters"
+                        />
+                      </div>
+                      
+                      <div>
+                        <Label htmlFor="confirmPassword">Confirm Password</Label>
+                        <Input
+                          id="confirmPassword"
+                          type="password"
+                          required
+                          value={formData.confirmPassword}
+                          onChange={(e) => setFormData(prev => ({ ...prev, confirmPassword: e.target.value }))}
+                          placeholder="Confirm your password"
+                        />
+                      </div>
+                      
+                      <div className="space-y-3">
+                        <Button 
+                          type="submit" 
+                          className="w-full h-12 flipbot-gradient"
+                          size="lg"
+                          disabled={isLoading}
+                        >
+                          {isLoading ? "Creating account..." : "Create account"}
+                        </Button>
+                        
+                        <Button 
+                          type="button"
+                          variant="outline" 
+                          className="w-full"
+                          onClick={() => setShowEmailForm(false)}
+                        >
+                          Back to options
+                        </Button>
+                      </div>
+                    </form>
+                  )}
                   
                   <p className="text-xs text-slate-500 text-center mt-4">
                     By signing up, you agree to our Terms of Service and Privacy Policy
@@ -233,7 +360,7 @@ export default function Landing() {
               <SiGoogle className="w-5 h-5 mr-2 text-white" />
               Start with Google
             </Button>
-            <Button onClick={handleReplitLogin} variant="outline" size="lg" className="text-lg px-8 py-3">
+            <Button onClick={() => setShowEmailForm(true)} variant="outline" size="lg" className="text-lg px-8 py-3">
               <Sparkles className="w-5 h-5 mr-2" />
               Create Account
             </Button>
