@@ -537,8 +537,23 @@ export class DatabaseStorage implements IStorage {
     }
     
     try {
+      // Delete all related records first (foreign key constraints)
+      // Delete title suggestions
       await db.delete(titleSuggestions).where(eq(titleSuggestions.listingId, id));
+      
+      // Delete marketplace postings  
+      await db.delete(marketplacePostings).where(eq(marketplacePostings.listingId, id));
+      
+      // Delete messages related to this listing
+      await db.delete(messages).where(eq(messages.listingId, id));
+      
+      // Delete listing creation logs
+      await db.delete(listingCreationLogs).where(eq(listingCreationLogs.listingId, id));
+      
+      // Finally delete the listing itself
       await db.delete(listings).where(eq(listings.id, id));
+      
+      console.log(`Successfully deleted listing ${id} and all related records`);
     } catch (error) {
       console.error("Database error in deleteListing, using in-memory fallback:", error);
       inMemoryStorage.listings.delete(id);
