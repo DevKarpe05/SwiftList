@@ -97,7 +97,7 @@ if (redis && crosspostQueue) {
       },
       {
         connection: redis,
-        concurrency: 2, // Process up to 2 jobs simultaneously
+        concurrency: 5, // Process up to 5 jobs simultaneously for better parallelism
       }
     );
   } catch (error) {
@@ -105,7 +105,7 @@ if (redis && crosspostQueue) {
   }
 }
 
-// Queue job for posting to marketplace
+// Queue job for posting to marketplace (single platform)
 export async function queueMarketplacePost(
   listingId: string, 
   platform: 'olx' | 'quikr' | 'facebook', 
@@ -124,6 +124,42 @@ export async function queueMarketplacePost(
   
   console.log(`Queued ${platform} post job ${job.id} for listing ${listingId}`);
   return job;
+}
+
+// NEW: Queue jobs for posting to multiple platforms in PARALLEL
+export async function queueMarketplacePostParallel(
+  listingId: string, 
+  platforms: ('olx' | 'quikr' | 'facebook')[] = ['olx']
+): Promise<any[]> {
+  if (!crosspostQueue) {
+    console.warn(`Queue not available - simulating posts for listing ${listingId}`);
+    return platforms.map(platform => ({ 
+      id: `sim-${Date.now()}-${platform}`, 
+      data: { listingId, platform, postId: `${listingId}-${platform}-${Date.now()}` } 
+    }));
+  }
+  
+  try {
+    // Queue all platforms simultaneously with different priorities and delays
+    const queuePromises = platforms.map((platform, index) => {
+      const postId = `${listingId}-${platform}-${Date.now()}`;
+      return crosspostQueue!.add('post', {
+        listingId,
+        platform,
+        postId,
+      }, {
+        priority: 10 - index, // Higher priority for first platforms
+        delay: index * 2000, // Stagger by 2 seconds to avoid rate limits
+      });
+    });
+    
+    const jobs = await Promise.all(queuePromises);
+    console.log(`📬 Queued ${platforms.length} platforms in PARALLEL for listing ${listingId}`);
+    return jobs;
+  } catch (error) {
+    console.error('Failed to queue parallel marketplace posting:', error);
+    throw error;
+  }
 }
 
 // Retry failed job

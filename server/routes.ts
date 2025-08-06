@@ -197,6 +197,98 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // NEW UNIFIED ENDPOINT - Comprehensive AI analysis in single call
+  app.post('/api/analyze-unified', upload.fields([
+    { name: 'image', maxCount: 1 },
+    { name: 'additionalImage0', maxCount: 1 },
+    { name: 'additionalImage1', maxCount: 1 },
+    { name: 'additionalImage2', maxCount: 1 },
+    { name: 'additionalImage3', maxCount: 1 }
+  ]), async (req: any, res) => {
+    try {
+      const files = req.files as { [fieldname: string]: Express.Multer.File[] };
+      
+      if (!files || !files.image || files.image.length === 0) {
+        return res.status(400).json({ message: "No image file provided" });
+      }
+
+      const { titleHint = "", condition = "good", location = "India" } = req.body;
+
+      // Collect all uploaded files
+      const allFiles: Express.Multer.File[] = [];
+      if (files.image) allFiles.push(...files.image);
+      if (files.additionalImage0) allFiles.push(...files.additionalImage0);
+      if (files.additionalImage1) allFiles.push(...files.additionalImage1);
+      if (files.additionalImage2) allFiles.push(...files.additionalImage2);
+      if (files.additionalImage3) allFiles.push(...files.additionalImage3);
+
+      // Generate URLs for all images
+      const imageUrls = allFiles.map(file => 
+        `${req.protocol}://${req.get('host')}/uploads/${file.filename}`
+      );
+
+      console.log(`🚀 UNIFIED: Processing ${imageUrls.length} images with comprehensive AI analysis`);
+
+      // Import unified AI service
+      const { unifiedAIService } = await import('./services/unifiedAI');
+
+      // Get comprehensive analysis in single AI call
+      const analysis = await unifiedAIService.analyzeProductComprehensively({
+        primaryImageUrl: imageUrls[0],
+        additionalImageUrls: imageUrls.slice(1),
+        titleHint,
+        condition: condition as any,
+        location
+      });
+
+      res.json({
+        success: true,
+        // Product identification
+        category: analysis.productIdentification.category,
+        brand: analysis.productIdentification.brand,
+        model: analysis.productIdentification.model,
+        confidence: analysis.productIdentification.confidence,
+        specifications: analysis.productIdentification.specifications,
+        
+        // Content
+        titleOptions: analysis.content.titleOptions,
+        description: analysis.content.description,
+        refinedCondition: analysis.content.condition || condition,
+        
+        // Pricing
+        quickPrice: analysis.pricing.quickPrice,
+        medianPrice: analysis.pricing.medianPrice,
+        maxPrice: analysis.pricing.maxPrice,
+        pricingConfidence: analysis.pricing.confidence,
+        pricingFactors: analysis.pricing.appliedFactors,
+        
+        // Platform recommendations
+        recommendedPlatforms: analysis.platformRecommendations.primary,
+        platformReasoning: analysis.platformRecommendations.reasoning,
+        
+        // Images
+        imageUrl: imageUrls[0],
+        additionalImages: imageUrls.slice(1),
+        
+        // Legacy compatibility
+        suggestions: analysis.content.titleOptions.map((title, index) => ({
+          title,
+          modelGuess: analysis.productIdentification.category,
+          confidence: Math.round(analysis.productIdentification.confidence * 100),
+        })),
+        price: analysis.pricing.medianPrice,
+      });
+      
+    } catch (error) {
+      console.error('Unified analysis error:', error);
+      res.status(500).json({ 
+        success: false,
+        message: "Failed to analyze product",
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
   // Image classification endpoint - supports multiple images
   // Fast image classification endpoint - basic AI analysis only
   app.post('/api/classify-image-fast', upload.fields([
@@ -1728,6 +1820,102 @@ export async function registerRoutes(app: Express): Promise<Server> {
   } catch (error) {
     console.warn('Testing routes not available:', error);
   }
+
+  // NEW BATCH API ENDPOINT - Multiple data types in single request
+  app.post('/api/batch', isAuthenticated, async (req: any, res) => {
+    try {
+      const { requests } = req.body;
+      
+      if (!Array.isArray(requests)) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "Requests must be an array" 
+        });
+      }
+
+      // Import batch service
+      const { batchAPIService } = await import('./services/batchAPI');
+
+      const result = await batchAPIService.processBatch(requests);
+      
+      res.json({
+        success: true,
+        data: result,
+        batchCount: requests.length
+      });
+    } catch (error) {
+      console.error('Batch API error:', error);
+      res.status(500).json({ 
+        success: false,
+        message: "Batch processing failed",
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
+  // NEW DASHBOARD ENDPOINT - Single call for all dashboard data
+  app.get('/api/dashboard', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      
+      // Import batch service
+      const { batchAPIService } = await import('./services/batchAPI');
+
+      const dashboardData = await batchAPIService.getDashboardData(userId);
+      
+      res.json({
+        success: true,
+        ...dashboardData,
+        timestamp: Date.now()
+      });
+    } catch (error) {
+      console.error('Dashboard API error:', error);
+      res.status(500).json({ 
+        success: false,
+        message: "Failed to load dashboard",
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
+  // NEW PARALLEL MARKETPLACE POSTING ENDPOINT
+  app.post('/api/listings/:id/post-parallel', isAuthenticated, async (req: any, res) => {
+    try {
+      const listingId = req.params.id;
+      const { platforms = ['olx', 'quikr', 'facebook'] } = req.body;
+      
+      if (!queueMarketplacePost) {
+        return res.status(503).json({
+          success: false,
+          message: "Queue system not available"
+        });
+      }
+
+      // Import parallel queue function
+      const { queueMarketplacePostParallel } = await import('./queue');
+      
+      // Queue to all platforms in parallel
+      const jobs = await queueMarketplacePostParallel(listingId, platforms);
+      
+      res.json({
+        success: true,
+        message: `Queued posting to ${platforms.length} platforms`,
+        platforms,
+        jobs: jobs.map(job => ({
+          id: job.id,
+          platform: job.data.platform,
+          status: 'queued'
+        }))
+      });
+    } catch (error) {
+      console.error('Parallel posting error:', error);
+      res.status(500).json({
+        success: false,
+        message: "Failed to queue parallel posting",
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
 
   const httpServer = createServer(app);
   return httpServer;
