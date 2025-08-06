@@ -65,6 +65,30 @@ export function setupEmailAuth(app: Express) {
       // Check if user already exists
       const existingUser = await storage.getUserByEmail(email);
       if (existingUser) {
+        // If user exists with OAuth provider, allow them to add password for email auth
+        if (existingUser.authProvider !== "email" && !existingUser.password) {
+          // Update existing OAuth user to also support email auth
+          const hashedPassword = await hashPassword(password);
+          const updatedUser = await storage.updateUser(existingUser.id, {
+            password: hashedPassword,
+            firstName: firstName || existingUser.firstName,
+            lastName: lastName || existingUser.lastName,
+          });
+          
+          // Log the user in
+          req.login(updatedUser, (err) => {
+            if (err) return next(err);
+            res.status(200).json({
+              id: updatedUser.id,
+              email: updatedUser.email,
+              firstName: updatedUser.firstName,
+              lastName: updatedUser.lastName,
+              profileImageUrl: updatedUser.profileImageUrl,
+            });
+          });
+          return;
+        }
+        
         return res.status(400).json({ message: "User already exists with this email" });
       }
 

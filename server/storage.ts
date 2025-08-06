@@ -159,6 +159,27 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  async updateUser(userId: string, updateData: Partial<InsertUser>): Promise<User> {
+    if (!db || !dbConnected) {
+      throw new Error("Database not available for user update");
+    }
+    
+    try {
+      const [user] = await db
+        .update(users)
+        .set({
+          ...updateData,
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, userId))
+        .returning();
+      return user;
+    } catch (error) {
+      console.error("Database error in updateUser:", error);
+      throw error;
+    }
+  }
+
   // Listing operations
   async createListing(listing: InsertListing): Promise<Listing> {
     if (!db || !dbConnected) {

@@ -76,10 +76,49 @@ export async function setupGoogleAuth(app: Express) {
         profileImageUrl: profile.photos?.[0]?.value || null,
       };
 
-      // Try to upsert user in database, but continue even if it fails
+      // Ensure we have an email for database operations
+      if (!userData.email) {
+        return done(new Error('No email provided by Google OAuth'), undefined);
+      }
+
+      // Check if user exists and handle accordingly
       let user = userData;
       try {
-        user = await storage.upsertUser(userData);
+        // First check if user exists with this email
+        const existingUser = await storage.getUserByEmail(userData.email);
+        
+        if (existingUser) {
+          // If user exists with email auth, update their OAuth info while preserving password
+          if (existingUser.authProvider === "email") {
+            user = await storage.updateUser(existingUser.id, {
+              firstName: userData.firstName || existingUser.firstName,
+              lastName: userData.lastName || existingUser.lastName,
+              profileImageUrl: userData.profileImageUrl || existingUser.profileImageUrl,
+              providerId: userData.id,
+              // Don't change authProvider to maintain email login capability
+            });
+          } else {
+            // Existing OAuth user, update their info
+            user = await storage.upsertUser({
+              email: userData.email,
+              firstName: userData.firstName,
+              lastName: userData.lastName,
+              profileImageUrl: userData.profileImageUrl,
+              authProvider: "google",
+              providerId: userData.id,
+            });
+          }
+        } else {
+          // New user, create with Google OAuth
+          user = await storage.upsertUser({
+            email: userData.email,
+            firstName: userData.firstName,
+            lastName: userData.lastName,
+            profileImageUrl: userData.profileImageUrl,
+            authProvider: "google",
+            providerId: userData.id,
+          });
+        }
         console.log('✅ User authenticated and stored in database:', user.email);
       } catch (dbError) {
         console.log('⚠️ Database unavailable, proceeding with session-only auth:', userData.email);
