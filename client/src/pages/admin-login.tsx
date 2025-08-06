@@ -24,12 +24,14 @@ export default function AdminLogin() {
         headers: {
           "Content-Type": "application/json",
         },
+        credentials: 'include', // Important for session cookies
         body: JSON.stringify(loginData),
       });
 
+      const data = await response.json();
+
       if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || "Admin login failed");
+        throw new Error(data.message || "Admin login failed");
       }
 
       // Login successful, redirect to admin panel
@@ -84,7 +86,7 @@ export default function AdminLogin() {
               <Input
                 id="email"
                 type="email"
-                placeholder="admin@flipbot.com"
+                placeholder="Enter admin email"
                 value={loginData.email}
                 onChange={(e) => setLoginData({ ...loginData, email: e.target.value })}
                 required
@@ -97,7 +99,7 @@ export default function AdminLogin() {
               <Input
                 id="password"
                 type="password"
-                placeholder="flipbot2024admin"
+                placeholder="Enter admin password"
                 value={loginData.password}
                 onChange={(e) => setLoginData({ ...loginData, password: e.target.value })}
                 required
