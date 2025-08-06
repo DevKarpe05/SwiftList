@@ -2,7 +2,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Sparkles, LogOut, MessageCircle } from "lucide-react";
+import { Sparkles, LogOut, MessageCircle, DollarSign } from "lucide-react";
+import { Link } from "wouter";
 
 interface NavigationProps {
   activeTab?: string;
@@ -76,17 +77,27 @@ export default function Navigation({ activeTab, setActiveTab }: NavigationProps)
               >
                 Dashboard
               </Button>
+              <Link href="/my-sales">
+                <Button
+                  variant="ghost"
+                  className="text-slate-700 hover:text-purple-600 transition-colors font-medium flex items-center gap-2"
+                  data-testid="nav-my-sales"
+                >
+                  <DollarSign className="w-4 h-4" />
+                  My Sales
+                </Button>
+              </Link>
             </div>
           </div>
           <div className="flex items-center space-x-4">
             {user && (
               <div className="flex items-center space-x-3">
                 <span className="text-sm font-medium text-slate-700">
-                  {(user as any)?.firstName || (user as any)?.email || 'User'}
+                  {(user as Record<string, any>)?.firstName || (user as Record<string, any>)?.email || 'User'}
                 </span>
-                {(user as any)?.profileImageUrl && (
+                {(user as Record<string, any>)?.profileImageUrl && (
                   <img 
-                    src={(user as any).profileImageUrl} 
+                    src={(user as Record<string, any>).profileImageUrl} 
                     alt="User avatar" 
                     className="w-8 h-8 rounded-full object-cover border border-slate-200" 
                   />

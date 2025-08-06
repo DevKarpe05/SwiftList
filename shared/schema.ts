@@ -37,6 +37,9 @@ export const users = pgTable("users", {
   authProvider: varchar("auth_provider", { length: 20 }).default("email"), // "google", "replit", "email"
   providerId: varchar("provider_id"), // OAuth provider ID
   isAdmin: boolean("is_admin").default(false),
+  // Payout information
+  upiId: varchar("upi_id"), // UPI ID for payments (e.g., dev@okaxis)
+  paypalEmail: varchar("paypal_email"), // PayPal email for payments
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -152,11 +155,37 @@ export const marketplacePostings = pgTable("marketplace_postings", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Sales transactions table for tracking sold items and payouts
+export const sales = pgTable("sales", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  listingId: varchar("listing_id").notNull().references(() => listings.id),
+  userId: varchar("user_id").notNull().references(() => users.id), // Seller
+  saleAmount: decimal("sale_amount", { precision: 10, scale: 2 }).notNull(), // Actual sale price
+  marketplace: varchar("marketplace", { length: 20 }), // Where it was sold ('olx', 'quikr', 'facebook', 'other')
+  markedSoldByAdminId: varchar("marked_sold_by_admin_id").notNull().references(() => users.id),
+  
+  // Payout tracking
+  payoutStatus: varchar("payout_status", { length: 20 }).default("pending"), // 'pending', 'paid'
+  payoutMethod: varchar("payout_method", { length: 20 }), // 'upi', 'paypal'
+  payoutAmount: decimal("payout_amount", { precision: 10, scale: 2 }), // Amount paid to seller (may differ from sale amount due to fees)
+  paidByAdminId: varchar("paid_by_admin_id").references(() => users.id),
+  payoutDate: timestamp("payout_date"),
+  payoutNotes: text("payout_notes"), // Admin notes about payout
+  
+  // Metadata
+  saleDate: timestamp("sale_date").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   listings: many(listings),
   sentMessages: many(messages, { relationName: "sentMessages" }),
   receivedMessages: many(messages, { relationName: "receivedMessages" }),
+  sales: many(sales),
+  adminMarkedSales: many(sales, { relationName: "adminMarkedSales" }),
+  adminPaidSales: many(sales, { relationName: "adminPaidSales" }),
 }));
 
 export const listingsRelations = relations(listings, ({ one, many }) => ({
@@ -167,6 +196,7 @@ export const listingsRelations = relations(listings, ({ one, many }) => ({
   titleSuggestions: many(titleSuggestions),
   messages: many(messages),
   marketplacePostings: many(marketplacePostings),
+  sales: many(sales),
 }));
 
 export const titleSuggestionsRelations = relations(titleSuggestions, ({ one }) => ({
@@ -215,6 +245,27 @@ export const marketplacePostingsRelations = relations(marketplacePostings, ({ on
   }),
 }));
 
+export const salesRelations = relations(sales, ({ one }) => ({
+  listing: one(listings, {
+    fields: [sales.listingId],
+    references: [listings.id],
+  }),
+  user: one(users, {
+    fields: [sales.userId],
+    references: [users.id],
+  }),
+  markedSoldByAdmin: one(users, {
+    fields: [sales.markedSoldByAdminId],
+    references: [users.id],
+    relationName: "adminMarkedSales",
+  }),
+  paidByAdmin: one(users, {
+    fields: [sales.paidByAdminId],
+    references: [users.id],
+    relationName: "adminPaidSales",
+  }),
+}));
+
 // Insert schemas
 export const insertListingSchema = createInsertSchema(listings).omit({
   id: true,
@@ -237,6 +288,12 @@ export const insertMessageSchema = createInsertSchema(messages).omit({
 });
 
 export const insertMarketplacePostingSchema = createInsertSchema(marketplacePostings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertSaleSchema = createInsertSchema(sales).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -279,6 +336,8 @@ export type InsertMessage = z.infer<typeof insertMessageSchema>;
 export type Message = typeof messages.$inferSelect;
 export type InsertMarketplacePosting = z.infer<typeof insertMarketplacePostingSchema>;
 export type MarketplacePosting = typeof marketplacePostings.$inferSelect;
+export type InsertSale = z.infer<typeof insertSaleSchema>;
+export type Sale = typeof sales.$inferSelect;
 
 // Extended types for API responses
 export type ListingWithSuggestions = Listing & {
@@ -295,6 +354,17 @@ export type MessageWithUsers = Message & {
   fromUser: User;
   toUser: User;
   listing?: Listing;
+};
+
+export type SaleWithDetails = Sale & {
+  listing: Listing;
+  user: User;
+  markedSoldByAdmin: User;
+  paidByAdmin?: User;
+};
+
+export type ListingWithSales = ListingWithDetails & {
+  sales: Sale[];
 };
 
 export type AutoCopy = {

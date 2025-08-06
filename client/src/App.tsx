@@ -8,6 +8,7 @@ import Landing from "@/pages/landing";
 import Home from "@/pages/home";
 import AdminDashboard from "@/pages/AdminDashboard";
 import AdminLogin from "@/pages/admin-login";
+import MySales from "@/pages/MySales";
 
 import { useAuth } from "@/hooks/useAuth";
 
@@ -27,6 +28,7 @@ function Router() {
           <Route path="/admin" component={AdminDashboard} />
           <Route path="/admin-dashboard" component={AdminDashboard} />
           <Route path="/admin-login" component={AdminLogin} />
+          <Route path="/my-sales" component={MySales} />
         </>
       )}
       <Route component={NotFound} />

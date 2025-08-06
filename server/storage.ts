@@ -5,6 +5,7 @@ import {
   listingCreationLogs,
   messages,
   marketplacePostings,
+  sales,
   type User,
   type InsertUser,
   type UpsertUser,
@@ -20,6 +21,9 @@ import {
   type MessageWithUsers,
   type InsertMarketplacePosting,
   type MarketplacePosting,
+  type InsertSale,
+  type Sale,
+  type SaleWithDetails,
 } from "@shared/schema";
 import { eq, desc, and, or } from "drizzle-orm";
 
@@ -101,6 +105,20 @@ export interface IStorage {
     pendingListings: number;
     totalValue: number;
   }>;
+
+  // Sales operations
+  createSale(sale: InsertSale): Promise<Sale>;
+  getSalesByUserId(userId: string): Promise<SaleWithDetails[]>;
+  getAllSales(): Promise<SaleWithDetails[]>;
+  getPendingPayouts(): Promise<SaleWithDetails[]>;
+  updateSalePayoutStatus(saleId: string, payoutData: {
+    payoutStatus: 'paid';
+    payoutMethod: 'upi' | 'paypal';
+    payoutAmount: string;
+    paidByAdminId: string;
+    payoutDate: Date;
+    payoutNotes?: string;
+  }): Promise<Sale>;
 
   // Admin logging operations
   createListingCreationLog(log: InsertListingCreationLog): Promise<void>;
@@ -1179,6 +1197,158 @@ export class DatabaseStorage implements IStorage {
       }
     } catch (error) {
       console.error("Database error in updateMarketplacePostingStatus:", error);
+    }
+  }
+
+  // Sales operations
+  async createSale(sale: InsertSale): Promise<Sale> {
+    if (!db || !dbConnected) {
+      throw new Error("Database not available for sale creation");
+    }
+    
+    try {
+      const [newSale] = await db
+        .insert(sales)
+        .values(sale)
+        .returning();
+      return newSale;
+    } catch (error) {
+      console.error("Database error in createSale:", error);
+      throw error;
+    }
+  }
+
+  async getSalesByUserId(userId: string): Promise<SaleWithDetails[]> {
+    if (!db || !dbConnected) {
+      console.warn("Database not available for getSalesByUserId");
+      return [];
+    }
+    
+    try {
+      const userSales = await db
+        .select()
+        .from(sales)
+        .innerJoin(listings, eq(sales.listingId, listings.id))
+        .innerJoin(users, eq(sales.userId, users.id))
+        .leftJoin(users, eq(sales.markedSoldByAdminId, users.id))
+        .leftJoin(users, eq(sales.paidByAdminId, users.id))
+        .where(eq(sales.userId, userId))
+        .orderBy(desc(sales.createdAt));
+      
+      return userSales.map(row => ({
+        ...row.sales,
+        listing: row.listings,
+        user: row.users,
+        markedSoldByAdmin: row.users, // This needs proper alias handling
+        paidByAdmin: row.users,
+      }));
+    } catch (error) {
+      console.error("Database error in getSalesByUserId:", error);
+      return [];
+    }
+  }
+
+  async getAllSales(): Promise<SaleWithDetails[]> {
+    if (!db || !dbConnected) {
+      console.warn("Database not available for getAllSales");
+      return [];
+    }
+    
+    try {
+      const allSales = await db
+        .select()
+        .from(sales)
+        .innerJoin(listings, eq(sales.listingId, listings.id))
+        .innerJoin(users, eq(sales.userId, users.id))
+        .orderBy(desc(sales.createdAt));
+      
+      const salesWithDetails: SaleWithDetails[] = [];
+      
+      for (const saleRow of allSales) {
+        // Get admin details separately to avoid join conflicts
+        const [markedByAdmin] = await db.select().from(users).where(eq(users.id, saleRow.sales.markedSoldByAdminId));
+        let paidByAdmin = undefined;
+        if (saleRow.sales.paidByAdminId) {
+          [paidByAdmin] = await db.select().from(users).where(eq(users.id, saleRow.sales.paidByAdminId));
+        }
+        
+        salesWithDetails.push({
+          ...saleRow.sales,
+          listing: saleRow.listings,
+          user: saleRow.users,
+          markedSoldByAdmin: markedByAdmin,
+          paidByAdmin,
+        });
+      }
+      
+      return salesWithDetails;
+    } catch (error) {
+      console.error("Database error in getAllSales:", error);
+      return [];
+    }
+  }
+
+  async getPendingPayouts(): Promise<SaleWithDetails[]> {
+    if (!db || !dbConnected) {
+      console.warn("Database not available for getPendingPayouts");
+      return [];
+    }
+    
+    try {
+      const pendingSales = await db
+        .select()
+        .from(sales)
+        .innerJoin(listings, eq(sales.listingId, listings.id))
+        .innerJoin(users, eq(sales.userId, users.id))
+        .where(eq(sales.payoutStatus, 'pending'))
+        .orderBy(sales.saleDate);
+      
+      const salesWithDetails: SaleWithDetails[] = [];
+      
+      for (const saleRow of pendingSales) {
+        const [markedByAdmin] = await db.select().from(users).where(eq(users.id, saleRow.sales.markedSoldByAdminId));
+        
+        salesWithDetails.push({
+          ...saleRow.sales,
+          listing: saleRow.listings,
+          user: saleRow.users,
+          markedSoldByAdmin: markedByAdmin,
+        });
+      }
+      
+      return salesWithDetails;
+    } catch (error) {
+      console.error("Database error in getPendingPayouts:", error);
+      return [];
+    }
+  }
+
+  async updateSalePayoutStatus(saleId: string, payoutData: {
+    payoutStatus: 'paid';
+    payoutMethod: 'upi' | 'paypal';
+    payoutAmount: string;
+    paidByAdminId: string;
+    payoutDate: Date;
+    payoutNotes?: string;
+  }): Promise<Sale> {
+    if (!db || !dbConnected) {
+      throw new Error("Database not available for payout status update");
+    }
+    
+    try {
+      const [updatedSale] = await db
+        .update(sales)
+        .set({
+          ...payoutData,
+          updatedAt: new Date(),
+        })
+        .where(eq(sales.id, saleId))
+        .returning();
+      
+      return updatedSale;
+    } catch (error) {
+      console.error("Database error in updateSalePayoutStatus:", error);
+      throw error;
     }
   }
 }

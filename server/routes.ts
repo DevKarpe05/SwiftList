@@ -1734,6 +1734,181 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Sales and Payout Management Routes
+  
+  // Admin: Mark listing as sold
+  app.post('/api/admin/sales', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { listingId, saleAmount, marketplace, payoutAmount } = req.body;
+      const adminId = req.user.id;
+
+      if (!listingId || !saleAmount) {
+        return res.status(400).json({ message: "Listing ID and sale amount are required" });
+      }
+
+      // Get listing details
+      const listing = await storage.getListingWithDetails(listingId);
+      if (!listing) {
+        return res.status(404).json({ message: "Listing not found" });
+      }
+
+      // Create sale record
+      const saleData = {
+        listingId,
+        userId: listing.userId,
+        saleAmount: saleAmount.toString(),
+        marketplace: marketplace || 'other',
+        markedSoldByAdminId: adminId,
+        payoutAmount: payoutAmount ? payoutAmount.toString() : saleAmount.toString(),
+      };
+
+      const sale = await storage.createSale(saleData);
+
+      // Send message to user requesting payout information
+      await storage.createMessage({
+        fromUserId: adminId,
+        toUserId: listing.userId,
+        subject: `🎉 Great news! Your item has been sold`,
+        message: `Congratulations! Your item "${listing.title}" has been sold for ₹${saleAmount}.\n\nTo complete your payout, please provide your payment details by replying to this message:\n• For UPI payments: Your UPI ID (e.g., yourname@upi)\n• For PayPal payments: Your PayPal email address\n\nOnce you provide this information, we'll process your payout within 24 hours.`,
+        listingId: listingId,
+        messageType: 'sale_success',
+        isSystemMessage: true,
+      });
+
+      res.json({ message: "Sale recorded and user notified", sale });
+    } catch (error) {
+      console.error("Admin create sale error:", error);
+      res.status(500).json({ message: "Failed to record sale" });
+    }
+  });
+
+  // Get user's payout information (for updating profile)
+  app.get('/api/user/payout-info', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      res.json({
+        upiId: user.upiId,
+        paypalEmail: user.paypalEmail,
+      });
+    } catch (error) {
+      console.error("Get payout info error:", error);
+      res.status(500).json({ message: "Failed to get payout information" });
+    }
+  });
+
+  // Update user's payout information
+  app.put('/api/user/payout-info', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const { upiId, paypalEmail } = req.body;
+
+      const updatedUser = await storage.updateUser(userId, {
+        upiId,
+        paypalEmail,
+      });
+
+      res.json({ 
+        message: "Payout information updated successfully",
+        upiId: updatedUser.upiId,
+        paypalEmail: updatedUser.paypalEmail,
+      });
+    } catch (error) {
+      console.error("Update payout info error:", error);
+      res.status(500).json({ message: "Failed to update payout information" });
+    }
+  });
+
+  // Get user's sales and payout history
+  app.get('/api/user/sales', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const sales = await storage.getSalesByUserId(userId);
+      
+      res.json(sales);
+    } catch (error) {
+      console.error("Get user sales error:", error);
+      res.status(500).json({ message: "Failed to get sales history" });
+    }
+  });
+
+  // Admin: Get all pending payouts
+  app.get('/api/admin/pending-payouts', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const pendingPayouts = await storage.getPendingPayouts();
+      res.json(pendingPayouts);
+    } catch (error) {
+      console.error("Admin get pending payouts error:", error);
+      res.status(500).json({ message: "Failed to get pending payouts" });
+    }
+  });
+
+  // Admin: Get all sales
+  app.get('/api/admin/sales', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const sales = await storage.getAllSales();
+      res.json(sales);
+    } catch (error) {
+      console.error("Admin get sales error:", error);
+      res.status(500).json({ message: "Failed to get sales" });
+    }
+  });
+
+  // Admin: Mark payout as completed
+  app.put('/api/admin/sales/:saleId/payout', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { saleId } = req.params;
+      const { payoutMethod, payoutAmount, payoutNotes } = req.body;
+      const adminId = req.user.id;
+
+      if (!['upi', 'paypal'].includes(payoutMethod)) {
+        return res.status(400).json({ message: "Invalid payout method. Must be 'upi' or 'paypal'" });
+      }
+
+      if (!payoutAmount) {
+        return res.status(400).json({ message: "Payout amount is required" });
+      }
+
+      const payoutData = {
+        payoutStatus: 'paid' as const,
+        payoutMethod: payoutMethod as 'upi' | 'paypal',
+        payoutAmount: payoutAmount.toString(),
+        paidByAdminId: adminId,
+        payoutDate: new Date(),
+        payoutNotes,
+      };
+
+      const updatedSale = await storage.updateSalePayoutStatus(saleId, payoutData);
+
+      // Get sale details to send message to user
+      const sales = await storage.getAllSales();
+      const sale = sales.find(s => s.id === saleId);
+      
+      if (sale) {
+        const methodText = payoutMethod === 'upi' ? 'UPI' : 'PayPal';
+        await storage.createMessage({
+          fromUserId: adminId,
+          toUserId: sale.userId,
+          subject: `💰 Payout completed for your sold item`,
+          message: `Your payout of ₹${payoutAmount} has been sent via ${methodText} for the sale of "${sale.listing.title}".\n\n${payoutNotes ? `Note: ${payoutNotes}` : 'Thank you for using FlipBot!'}`,
+          listingId: sale.listingId,
+          messageType: 'sale_success',
+          isSystemMessage: true,
+        });
+      }
+
+      res.json({ message: "Payout marked as completed", sale: updatedSale });
+    } catch (error) {
+      console.error("Admin complete payout error:", error);
+      res.status(500).json({ message: "Failed to complete payout" });
+    }
+  });
+
   // Add testing routes for real-world validation
   try {
     const { testingRoutes } = await import("./routes/testing");

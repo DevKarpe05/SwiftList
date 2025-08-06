@@ -66,6 +66,46 @@ interface Listing {
   };
 }
 
+interface Sale {
+  id: string;
+  listingId: string;
+  userId: string;
+  saleAmount: string;
+  marketplace: string | null;
+  payoutStatus: 'pending' | 'paid';
+  payoutMethod: string | null;
+  payoutAmount: string | null;
+  payoutDate: string | null;
+  payoutNotes: string | null;
+  saleDate: string;
+  listing: {
+    id: string;
+    title: string;
+    price: string;
+    imageUrl: string;
+  };
+  user: {
+    id: string;
+    email: string;
+    firstName: string | null;
+    lastName: string | null;
+    upiId: string | null;
+    paypalEmail: string | null;
+  };
+  markedSoldByAdmin: {
+    id: string;
+    email: string;
+    firstName: string | null;
+    lastName: string | null;
+  };
+  paidByAdmin?: {
+    id: string;
+    email: string;
+    firstName: string | null;
+    lastName: string | null;
+  };
+}
+
 interface Message {
   id: string;
   fromUserId: string;
@@ -103,7 +143,22 @@ const messageSchema = z.object({
   messageType: z.enum(['general', 'sale_success', 'info_request']),
 });
 
+const saleSchema = z.object({
+  listingId: z.string().min(1, 'Listing ID is required'),
+  saleAmount: z.string().min(1, 'Sale amount is required'),
+  marketplace: z.string().optional(),
+  payoutAmount: z.string().optional(),
+});
+
+const payoutSchema = z.object({
+  payoutMethod: z.enum(['upi', 'paypal'], { required_error: 'Please select a payout method' }),
+  payoutAmount: z.string().min(1, 'Payout amount is required'),
+  payoutNotes: z.string().optional(),
+});
+
 type MessageFormData = z.infer<typeof messageSchema>;
+type SaleFormData = z.infer<typeof saleSchema>;
+type PayoutFormData = z.infer<typeof payoutSchema>;
 
 export default function AdminDashboard() {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
@@ -114,6 +169,9 @@ export default function AdminDashboard() {
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
   const [messageDialogOpen, setMessageDialogOpen] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<string>('');
+  const [markSaleDialogOpen, setMarkSaleDialogOpen] = useState(false);
+  const [selectedSale, setSelectedSale] = useState<Sale | null>(null);
+  const [payoutDialogOpen, setPayoutDialogOpen] = useState(false);
 
   const form = useForm<MessageFormData>({
     resolver: zodResolver(messageSchema),
@@ -121,6 +179,24 @@ export default function AdminDashboard() {
       subject: '',
       message: '',
       messageType: 'general',
+    },
+  });
+
+  const saleForm = useForm<SaleFormData>({
+    resolver: zodResolver(saleSchema),
+    defaultValues: {
+      saleAmount: '',
+      marketplace: 'other',
+      payoutAmount: '',
+    },
+  });
+
+  const payoutForm = useForm<PayoutFormData>({
+    resolver: zodResolver(payoutSchema),
+    defaultValues: {
+      payoutMethod: 'upi',
+      payoutAmount: '',
+      payoutNotes: '',
     },
   });
 
@@ -133,6 +209,18 @@ export default function AdminDashboard() {
   // Fetch all users for messaging dropdown
   const { data: users = [], isLoading: usersLoading } = useQuery<{id: string, email: string, firstName: string | null, lastName: string | null}[]>({
     queryKey: ['/api/admin/users'],
+    enabled: isAuthenticated && isAdmin,
+  });
+
+  // Fetch all sales for admin
+  const { data: sales = [], isLoading: salesLoading } = useQuery<Sale[]>({
+    queryKey: ['/api/admin/sales'],
+    enabled: isAuthenticated && isAdmin,
+  });
+
+  // Fetch pending payouts for admin
+  const { data: pendingPayouts = [], isLoading: payoutsLoading } = useQuery<Sale[]>({
+    queryKey: ['/api/admin/pending-payouts'],
     enabled: isAuthenticated && isAdmin,
   });
 
@@ -228,6 +316,59 @@ export default function AdminDashboard() {
     },
   });
 
+  // Mark sale mutation
+  const markSaleMutation = useMutation({
+    mutationFn: async (data: SaleFormData) => {
+      return apiRequest('POST', '/api/admin/sales', data);
+    },
+    onSuccess: () => {
+      saleForm.reset();
+      setMarkSaleDialogOpen(false);
+      setSelectedListing(null);
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/sales'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/pending-payouts'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/messages/unread-count'] });
+      toast({
+        title: "Success",
+        description: "Sale recorded and user notified",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to record sale",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Complete payout mutation
+  const completePayoutMutation = useMutation({
+    mutationFn: async (data: PayoutFormData & { saleId: string }) => {
+      const { saleId, ...payoutData } = data;
+      return apiRequest('PUT', `/api/admin/sales/${saleId}/payout`, payoutData);
+    },
+    onSuccess: () => {
+      payoutForm.reset();
+      setPayoutDialogOpen(false);
+      setSelectedSale(null);
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/sales'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/pending-payouts'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/messages/unread-count'] });
+      toast({
+        title: "Success",
+        description: "Payout completed and user notified",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to complete payout",
+        variant: "destructive",
+      });
+    },
+  });
+
   // Enhanced status update handler that can handle any status change
   const handleEnhancedStatusUpdate = (listingId: string, platform: string, status: 'posted' | 'failed' | 'pending' | 'pending_human') => {
     let postingUrl: string | undefined;
@@ -295,6 +436,36 @@ export default function AdminDashboard() {
     }
   };
 
+  // Handle mark as sold
+  const handleMarkSold = (listing: Listing) => {
+    setSelectedListing(listing);
+    saleForm.setValue('listingId', listing.id);
+    saleForm.setValue('saleAmount', listing.price);
+    saleForm.setValue('payoutAmount', listing.price);
+    setMarkSaleDialogOpen(true);
+  };
+
+  // Handle process payout
+  const handleProcessPayout = (sale: Sale) => {
+    setSelectedSale(sale);
+    payoutForm.setValue('payoutAmount', sale.payoutAmount || sale.saleAmount);
+    payoutForm.setValue('payoutMethod', sale.user.upiId ? 'upi' : 'paypal');
+    setPayoutDialogOpen(true);
+  };
+
+  // Submit sale form
+  const onSaleSubmit = (data: SaleFormData) => {
+    markSaleMutation.mutate(data);
+  };
+
+  // Submit payout form
+  const onPayoutSubmit = (data: PayoutFormData) => {
+    if (!selectedSale) return;
+    completePayoutMutation.mutate({ ...data, saleId: selectedSale.id });
+  };
+
+
+
   if (authLoading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
@@ -338,6 +509,9 @@ export default function AdminDashboard() {
   const totalListings = listings.length;
   const totalUsers = users.length;
   const pendingCount = pendingListings.length;
+  const totalSales = sales.length;
+  const pendingPayoutsCount = pendingPayouts.length;
+  const totalSalesValue = sales.reduce((sum, sale) => sum + parseFloat(sale.saleAmount || '0'), 0);
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -350,7 +524,7 @@ export default function AdminDashboard() {
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-6 gap-6 mb-8">
           <Card>
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
@@ -374,6 +548,48 @@ export default function AdminDashboard() {
                 </div>
                 <div className="w-8 h-8 bg-yellow-100 rounded-lg flex items-center justify-center">
                   <Clock className="w-4 h-4 text-yellow-600" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground">Total Sales</p>
+                  <p className="text-2xl font-bold">{totalSales}</p>
+                </div>
+                <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
+                  <DollarSign className="w-4 h-4 text-green-600" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground">Sales Value</p>
+                  <p className="text-2xl font-bold">₹{totalSalesValue.toLocaleString()}</p>
+                </div>
+                <div className="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center">
+                  <DollarSign className="w-4 h-4 text-purple-600" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground">Pending Payouts</p>
+                  <p className="text-2xl font-bold">{pendingPayoutsCount}</p>
+                </div>
+                <div className="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center">
+                  <AlertTriangle className="w-4 h-4 text-orange-600" />
                 </div>
               </div>
             </CardContent>
@@ -418,9 +634,11 @@ export default function AdminDashboard() {
 
         {/* Main Content Tabs */}
         <Tabs defaultValue="listings" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="listings">Marketplace Management</TabsTrigger>
             <TabsTrigger value="pending">Pending Review ({pendingCount})</TabsTrigger>
+            <TabsTrigger value="sales">Sales Tracking ({totalSales})</TabsTrigger>
+            <TabsTrigger value="payouts">Pending Payouts ({pendingPayoutsCount})</TabsTrigger>
           </TabsList>
 
           <TabsContent value="listings" className="space-y-6">
@@ -682,6 +900,15 @@ export default function AdminDashboard() {
                                     <MessageCircle className="w-4 h-4 mr-2" />
                                     Message User
                                   </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="default"
+                                    onClick={() => handleMarkSold(listing)}
+                                    className="bg-green-600 hover:bg-green-700 text-white"
+                                  >
+                                    <DollarSign className="w-4 h-4 mr-2" />
+                                    Mark as Sold
+                                  </Button>
                                 </div>
                               </div>
                             </div>
@@ -853,6 +1080,236 @@ export default function AdminDashboard() {
               </CardContent>
             </Card>
           </TabsContent>
+
+          <TabsContent value="sales" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Sales Tracking</CardTitle>
+                <CardDescription>
+                  All recorded sales with payout status and tracking
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ScrollArea className="h-[600px]">
+                  <div className="space-y-4">
+                    {salesLoading ? (
+                      <div className="text-center py-8">Loading sales...</div>
+                    ) : sales.length === 0 ? (
+                      <div className="text-center py-8 text-muted-foreground">
+                        <DollarSign className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                        <p>No sales recorded yet</p>
+                        <p className="text-sm">Sales will appear here when you mark items as sold.</p>
+                      </div>
+                    ) : (
+                      sales.map((sale) => (
+                        <Card key={sale.id} className={`p-4 ${sale.payoutStatus === 'pending' ? 'border-l-4 border-l-orange-500' : 'border-l-4 border-l-green-500'}`}>
+                          <div className="flex gap-4">
+                            <div className="w-20 h-20 bg-gray-100 rounded-lg flex items-center justify-center overflow-hidden">
+                              {sale.listing.imageUrl ? (
+                                <img 
+                                  src={sale.listing.imageUrl} 
+                                  alt={sale.listing.title}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <ImageIcon className="w-8 h-8 text-gray-400" />
+                              )}
+                            </div>
+                            
+                            <div className="flex-1">
+                              <div className="flex items-start justify-between">
+                                <div>
+                                  <h3 className="font-semibold text-lg mb-1">{sale.listing.title}</h3>
+                                  <p className="text-muted-foreground text-sm mb-2">
+                                    Sold to: {sale.user.firstName ? `${sale.user.firstName} (${sale.user.email})` : sale.user.email}
+                                  </p>
+                                  <p className="text-sm text-gray-600 mb-3">
+                                    Sale Date: {format(new Date(sale.saleDate), 'PPP')}
+                                  </p>
+                                  
+                                  <div className="flex flex-wrap gap-2 mb-4">
+                                    <Badge variant="outline">Sale: ₹{sale.saleAmount}</Badge>
+                                    <Badge variant="outline">Payout: ₹{sale.payoutAmount}</Badge>
+                                    {sale.marketplace && <Badge variant="outline">{sale.marketplace}</Badge>}
+                                    <Badge 
+                                      variant={sale.payoutStatus === 'paid' ? 'default' : 'destructive'}
+                                      className={sale.payoutStatus === 'paid' ? 'bg-green-600' : 'bg-orange-600'}
+                                    >
+                                      {sale.payoutStatus === 'paid' ? 'Paid' : 'Pending Payout'}
+                                    </Badge>
+                                  </div>
+
+                                  {sale.payoutStatus === 'paid' && sale.payoutDate && (
+                                    <div className="text-sm text-muted-foreground mb-2">
+                                      <p>Paid on: {format(new Date(sale.payoutDate), 'PPP')}</p>
+                                      <p>Method: {sale.payoutMethod === 'upi' ? 'UPI' : 'PayPal'}</p>
+                                      {sale.payoutNotes && <p>Notes: {sale.payoutNotes}</p>}
+                                    </div>
+                                  )}
+
+                                  <div className="text-xs text-muted-foreground">
+                                    <p>Marked sold by: {sale.markedSoldByAdmin.firstName ? `${sale.markedSoldByAdmin.firstName} (${sale.markedSoldByAdmin.email})` : sale.markedSoldByAdmin.email}</p>
+                                    {sale.paidByAdmin && (
+                                      <p>Payout processed by: {sale.paidByAdmin.firstName ? `${sale.paidByAdmin.firstName} (${sale.paidByAdmin.email})` : sale.paidByAdmin.email}</p>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className="flex flex-col gap-2">
+                                  {sale.payoutStatus === 'pending' && (
+                                    <Button
+                                      size="sm"
+                                      variant="default"
+                                      onClick={() => handleProcessPayout(sale)}
+                                      className="bg-green-600 hover:bg-green-700"
+                                    >
+                                      <DollarSign className="w-4 h-4 mr-2" />
+                                      Process Payout
+                                    </Button>
+                                  )}
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                      setSelectedUserId(sale.userId);
+                                      form.setValue('toUserId', sale.userId);
+                                      form.setValue('listingId', sale.listingId);
+                                      form.setValue('subject', `Update on your sold item: ${sale.listing.title}`);
+                                      setMessageDialogOpen(true);
+                                    }}
+                                  >
+                                    <MessageCircle className="w-4 h-4 mr-2" />
+                                    Message User
+                                  </Button>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </Card>
+                      ))
+                    )}
+                  </div>
+                </ScrollArea>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="payouts" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Pending Payouts</CardTitle>
+                <CardDescription>
+                  Sales awaiting payout processing with user payment details
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ScrollArea className="h-[600px]">
+                  <div className="space-y-4">
+                    {payoutsLoading ? (
+                      <div className="text-center py-8">Loading pending payouts...</div>
+                    ) : pendingPayouts.length === 0 ? (
+                      <div className="text-center py-8 text-muted-foreground">
+                        <CheckCircle className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                        <p>No pending payouts</p>
+                        <p className="text-sm">All sales have been paid out successfully!</p>
+                      </div>
+                    ) : (
+                      pendingPayouts.map((sale) => (
+                        <Card key={sale.id} className="p-4 border-l-4 border-l-red-500">
+                          <div className="flex gap-4">
+                            <div className="w-20 h-20 bg-gray-100 rounded-lg flex items-center justify-center overflow-hidden">
+                              {sale.listing.imageUrl ? (
+                                <img 
+                                  src={sale.listing.imageUrl} 
+                                  alt={sale.listing.title}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <ImageIcon className="w-8 h-8 text-gray-400" />
+                              )}
+                            </div>
+                            
+                            <div className="flex-1">
+                              <div className="flex items-start justify-between">
+                                <div>
+                                  <h3 className="font-semibold text-lg mb-1">{sale.listing.title}</h3>
+                                  <p className="text-muted-foreground text-sm mb-2">
+                                    User: {sale.user.firstName ? `${sale.user.firstName} (${sale.user.email})` : sale.user.email}
+                                  </p>
+                                  <p className="text-sm text-gray-600 mb-3">
+                                    Sale Date: {format(new Date(sale.saleDate), 'PPP')}
+                                  </p>
+                                  
+                                  <div className="flex flex-wrap gap-2 mb-4">
+                                    <Badge variant="outline">Sale: ₹{sale.saleAmount}</Badge>
+                                    <Badge variant="outline">Payout: ₹{sale.payoutAmount}</Badge>
+                                    <Badge variant="destructive" className="bg-red-600">
+                                      Awaiting Payout
+                                    </Badge>
+                                  </div>
+
+                                  <div className="bg-gray-50 rounded-lg p-3 mb-4">
+                                    <h4 className="font-medium text-sm mb-2">Payment Details:</h4>
+                                    {sale.user.upiId && (
+                                      <p className="text-sm">
+                                        <span className="font-medium">UPI ID:</span> {sale.user.upiId}
+                                      </p>
+                                    )}
+                                    {sale.user.paypalEmail && (
+                                      <p className="text-sm">
+                                        <span className="font-medium">PayPal Email:</span> {sale.user.paypalEmail}
+                                      </p>
+                                    )}
+                                    {!sale.user.upiId && !sale.user.paypalEmail && (
+                                      <p className="text-sm text-red-600">
+                                        ⚠️ No payment details provided by user
+                                      </p>
+                                    )}
+                                  </div>
+
+                                  <div className="text-xs text-muted-foreground">
+                                    <p>Marked sold by: {sale.markedSoldByAdmin.firstName ? `${sale.markedSoldByAdmin.firstName} (${sale.markedSoldByAdmin.email})` : sale.markedSoldByAdmin.email}</p>
+                                  </div>
+                                </div>
+
+                                <div className="flex flex-col gap-2">
+                                  <Button
+                                    size="sm"
+                                    variant="default"
+                                    onClick={() => handleProcessPayout(sale)}
+                                    className="bg-green-600 hover:bg-green-700"
+                                    disabled={!sale.user.upiId && !sale.user.paypalEmail}
+                                  >
+                                    <DollarSign className="w-4 h-4 mr-2" />
+                                    Process Payout
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                      setSelectedUserId(sale.userId);
+                                      form.setValue('toUserId', sale.userId);
+                                      form.setValue('listingId', sale.listingId);
+                                      form.setValue('subject', `Payout information needed for: ${sale.listing.title}`);
+                                      form.setValue('messageType', 'info_request');
+                                      setMessageDialogOpen(true);
+                                    }}
+                                  >
+                                    <MessageCircle className="w-4 h-4 mr-2" />
+                                    Request Payment Details
+                                  </Button>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </Card>
+                      ))
+                    )}
+                  </div>
+                </ScrollArea>
+              </CardContent>
+            </Card>
+          </TabsContent>
         </Tabs>
       </div>
 
@@ -955,6 +1412,190 @@ export default function AdminDashboard() {
                     <>
                       <Send className="w-4 h-4 mr-2" />
                       Send Message
+                    </>
+                  )}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Mark as Sold Dialog */}
+      <Dialog open={markSaleDialogOpen} onOpenChange={setMarkSaleDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Mark Item as Sold</DialogTitle>
+            <DialogDescription>
+              Record the sale of {selectedListing?.title} and notify the user for payout processing
+            </DialogDescription>
+          </DialogHeader>
+
+          <Form {...saleForm}>
+            <form onSubmit={saleForm.handleSubmit(onSaleSubmit)} className="space-y-4">
+              <FormField
+                control={saleForm.control}
+                name="saleAmount"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Sale Amount (₹)</FormLabel>
+                    <FormControl>
+                      <Input {...field} type="number" placeholder="Enter sale amount..." />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={saleForm.control}
+                name="marketplace"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Marketplace</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select marketplace..." />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="olx">OLX</SelectItem>
+                        <SelectItem value="quikr">Quikr</SelectItem>
+                        <SelectItem value="facebook">Facebook Marketplace</SelectItem>
+                        <SelectItem value="other">Other/Direct</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={saleForm.control}
+                name="payoutAmount"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Payout Amount (₹) - Optional</FormLabel>
+                    <FormControl>
+                      <Input {...field} type="number" placeholder="Leave blank to use sale amount..." />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setMarkSaleDialogOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={markSaleMutation.isPending}>
+                  {markSaleMutation.isPending ? (
+                    <>Recording Sale...</>
+                  ) : (
+                    <>
+                      <DollarSign className="w-4 h-4 mr-2" />
+                      Record Sale
+                    </>
+                  )}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Process Payout Dialog */}
+      <Dialog open={payoutDialogOpen} onOpenChange={setPayoutDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Process Payout</DialogTitle>
+            <DialogDescription>
+              Complete the payout for {selectedSale?.listing.title} to {selectedSale?.user.firstName || selectedSale?.user.email}
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedSale && (
+            <div className="bg-gray-50 rounded-lg p-4 mb-4">
+              <h4 className="font-medium text-sm mb-2">Sale Details:</h4>
+              <p className="text-sm">Sale Amount: ₹{selectedSale.saleAmount}</p>
+              <p className="text-sm">Expected Payout: ₹{selectedSale.payoutAmount}</p>
+              <div className="mt-2">
+                <h5 className="font-medium text-sm">Available Payment Methods:</h5>
+                {selectedSale.user.upiId && (
+                  <p className="text-sm">• UPI ID: {selectedSale.user.upiId}</p>
+                )}
+                {selectedSale.user.paypalEmail && (
+                  <p className="text-sm">• PayPal: {selectedSale.user.paypalEmail}</p>
+                )}
+                {!selectedSale.user.upiId && !selectedSale.user.paypalEmail && (
+                  <p className="text-sm text-red-600">• No payment details available</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          <Form {...payoutForm}>
+            <form onSubmit={payoutForm.handleSubmit(onPayoutSubmit)} className="space-y-4">
+              <FormField
+                control={payoutForm.control}
+                name="payoutMethod"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Payout Method</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select payout method..." />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="upi">UPI Payment</SelectItem>
+                        <SelectItem value="paypal">PayPal Payment</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={payoutForm.control}
+                name="payoutAmount"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Actual Payout Amount (₹)</FormLabel>
+                    <FormControl>
+                      <Input {...field} type="number" placeholder="Enter actual payout amount..." />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={payoutForm.control}
+                name="payoutNotes"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Notes (Optional)</FormLabel>
+                    <FormControl>
+                      <Textarea 
+                        {...field} 
+                        placeholder="Add any notes about the payout (transaction ID, etc.)..."
+                        rows={3}
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setPayoutDialogOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={completePayoutMutation.isPending}>
+                  {completePayoutMutation.isPending ? (
+                    <>Processing...</>
+                  ) : (
+                    <>
+                      <DollarSign className="w-4 h-4 mr-2" />
+                      Complete Payout
                     </>
                   )}
                 </Button>
